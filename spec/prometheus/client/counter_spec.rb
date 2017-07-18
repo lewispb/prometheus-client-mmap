@@ -1,20 +1,33 @@
 # encoding: UTF-8
-
 require 'prometheus/client/counter'
 require 'examples/metric_example'
 
-xdescribe Prometheus::Client::Counter do
+describe Prometheus::Client::Counter do
+  before do
+    allow(Prometheus::Client.configuration).to receive(:multiprocess_files_dir).and_return('tmp/')
+  end
+
   let(:counter) { Prometheus::Client::Counter.new(:foo, 'foo description') }
 
   it_behaves_like Prometheus::Client::Metric do
     let(:type) { Fixnum }
   end
 
+  describe 'Memory Error tests' do
+    it "creating many counters shouldn't cause a SIGBUS" do
+      4.times do |j|
+        9999.times do |i|
+          counter = Prometheus::Client::Counter.new("foo#{j}_z#{i}".to_sym, 'some string')
+          counter.increment
+        end
+        GC.start
+      end
+    end
+  end
+
   describe '#increment' do
     it 'increments the counter' do
-      expect do
-        counter.increment
-      end.to change { counter.get }.by(1)
+      expect { counter.increment }.to change { counter.get }.by(1)
     end
 
     it 'increments the counter for a given label set' do
@@ -38,7 +51,7 @@ xdescribe Prometheus::Client::Counter do
     end
 
     it 'returns the new counter value' do
-      expect(counter.increment).to eql(1)
+      expect(counter.increment).to eql(counter.get)
     end
 
     it 'is thread safe' do

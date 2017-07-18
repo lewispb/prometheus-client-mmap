@@ -1,6 +1,5 @@
-# encoding: UTF-8
-
 require 'prometheus/client/metric'
+require 'prometheus/client/uses_value_type'
 
 module Prometheus
   module Client
@@ -11,16 +10,17 @@ module Prometheus
 
       # Value represents the state of a Summary at a given point.
       class Value < Hash
+        include UsesValueType
         attr_accessor :sum, :total
 
         def initialize(type, name, labels)
-          @sum = ValueClass.new(type, name, "#{name}_sum", labels)
-          @total = ValueClass.new(type, name, "#{name}_count", labels)
+          @sum = value_object(type, name, "#{name}_sum", labels)
+          @total = value_object(type, name, "#{name}_count", labels)
         end
 
         def observe(value)
           @sum.increment(value)
-          @total.increment()
+          @total.increment
         end
       end
 
@@ -37,6 +37,7 @@ module Prometheus
         label_set = label_set_for(labels)
         synchronize { @values[label_set].observe(value) }
       end
+
       alias add observe
       deprecate :add, :observe, 2016, 10
 
