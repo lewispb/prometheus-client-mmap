@@ -1,4 +1,5 @@
 require 'prometheus/client'
+require 'mmap'
 
 module Prometheus
   module Client
@@ -48,8 +49,11 @@ module Prometheus
         @m[pos..pos+7] = [value].pack('d')
       end
 
-      def close()
+      def close
         @m.munmap
+      rescue TypeError => e
+        Prometheus::Client.logger.warn("munmap raised error #{e}")
+      ensure
         @f.close
       end
 
