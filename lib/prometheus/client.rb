@@ -1,5 +1,6 @@
 require 'prometheus/client/registry'
 require 'prometheus/client/configuration'
+require 'prometheus/client/mmaped_value'
 
 module Prometheus
   # Client is a ruby implementation for a Prometheus compatible client.
@@ -22,6 +23,10 @@ module Prometheus
 
       def logger
         configuration.logger
+      end
+
+      def reinitialize_on_pid_change
+        ::Prometheus::Client::MmapedValue.reinitialize_on_pid_change
       end
     end
   end
