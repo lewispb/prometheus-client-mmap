@@ -1,12 +1,8 @@
-# encoding: UTF-8
-
 require 'prometheus/client/formats/text'
 require 'prometheus/client/mmaped_value'
 
 describe Prometheus::Client::Formats::Text do
-
   context 'single process metrics' do
-
     let(:value_class) { Prometheus::Client::SimpleValue }
 
     let(:summary_value) do
@@ -108,6 +104,80 @@ xuq{code="ah",le="30"} 2
 xuq{code="ah",le="+Inf"} 2
 xuq_sum{code="ah"} 15.2
 xuq_count{code="ah"} 2
+        TEXT
+      end
+    end
+  end
+
+  context 'multi process metrics' do
+    def temp_dir
+      @temp_dir ||= Dir.mktmpdir('mmaped_value_text')
+    end
+
+    let(:registry) { Prometheus::Client::Registry.new }
+
+    after(:all) do
+      begin
+        FileUtils.rm_rf(temp_dir)
+      rescue StandardError => ex
+        puts "Files cleanup caused #{ex}"
+      end
+    end
+
+    before do
+      allow(Prometheus::Client.configuration).to receive(:multiprocess_files_dir).and_return(temp_dir)
+      # reset all current metrics
+      Prometheus::Client::MmapedValue.class_variable_set(:@@files, {})
+    end
+
+    context 'with sample metrics' do
+      before do
+        allow(Process).to receive(:pid).and_return(-1)
+        registry.counter(:counter, 'counter', a: 1).increment(a: 2)
+        registry.gauge(:gauge, 'gauge', { a: 1 }, :all).set({ b: 1 }, 1)
+        registry.histogram(:histogram, 'histogram', {a: 1}).observe({}, 1)
+        registry.summary(:summary, 'summary', {}).observe({ b: 1 }, 1)
+      end
+
+      it '.marshall_multiprocess' do
+        expect(described_class.marshal_multiprocess(temp_dir)).to eq <<-'TEXT'
+# HELP counter Multiprocess metric
+# TYPE counter counter
+counter{a="2"} 1.0
+# HELP gauge Multiprocess metric
+# TYPE gauge gauge
+gauge{a="1",b="1",pid="-1"} 1.0
+# HELP histogram Multiprocess metric
+# TYPE histogram histogram
+histogram_sum{a="1"} 1.0
+histogram_count{a="1"} 1.0
+histogram_bucket{a="1",le="0.005"} 0.0
+histogram_bucket{a="1",le="0.01"} 0.0
+histogram_bucket{a="1",le="0.025"} 0.0
+histogram_bucket{a="1",le="0.05"} 0.0
+histogram_bucket{a="1",le="0.1"} 0.0
+histogram_bucket{a="1",le="0.25"} 0.0
+histogram_bucket{a="1",le="0.5"} 0.0
+histogram_bucket{a="1",le="1"} 1.0
+histogram_bucket{a="1",le="2.5"} 1.0
+histogram_bucket{a="1",le="5"} 1.0
+histogram_bucket{a="1",le="10"} 1.0
+# HELP summary Multiprocess metric
+# TYPE summary summary
+summary_sum{b="1"} 1.0
+summary_count{b="1"} 1.0
+        TEXT
+      end
+    end
+
+    context 'with metric having whitespace and UTF chars' do
+      before do
+        registry.gauge(:gauge, "bar description\nwith newline", { umlauts: 'Björn', utf: '佖佥' }, :all).set({ umlauts: 'Björn', utf: '佖佥' }, 1)
+      end
+
+      xit '.marshall_multiprocess' do
+        expect(described_class.marshal_multiprocess(temp_dir)).to eq <<-'TEXT'
+TODO...
         TEXT
       end
     end
