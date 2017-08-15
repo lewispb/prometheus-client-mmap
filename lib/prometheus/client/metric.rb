@@ -64,7 +64,7 @@ module Prometheus
       end
 
       def label_set_for(labels)
-        @validator.validate(labels)
+        @validator.validate(base_labels.merge(labels))
       end
 
       def synchronize(&block)

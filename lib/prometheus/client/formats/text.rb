@@ -1,5 +1,4 @@
 require 'prometheus/client/uses_value_type'
-require 'pry'
 
 module Prometheus
   module Client
@@ -57,20 +56,20 @@ module Prometheus
 
           def merge_metrics(metrics)
             metrics.each_value do |metric|
-              metric[:samples] = merge_samples(metric[:samples]).map do |(name, labels), value|
+              metric[:samples] = merge_samples(metric[:samples], metric[:type], metric[:multiprocess_mode]).map do |(name, labels), value|
                 [name, labels.to_h, value]
               end
             end
           end
 
-          def merge_samples(raw_samples)
+          def merge_samples(raw_samples, metric_type, multiprocess_mode)
             samples = {}
             raw_samples.each do |name, labels, value|
               without_pid = labels.reject { |l| l[0] == 'pid' }
 
-              case metric[:type]
+              case metric_type
                 when :gauge
-                  case metric[:multiprocess_mode]
+                  case multiprocess_mode
                     when 'min'
                       s = samples.fetch([name, without_pid], value)
                       samples[[name, without_pid]] = [s, value].min

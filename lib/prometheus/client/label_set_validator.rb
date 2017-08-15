@@ -35,18 +35,10 @@ module Prometheus
 
         valid?(labels)
 
-        unless @validated.empty? || match?(labels, @validated.first.last)
-          raise InvalidLabelSetError, 'labels must have the same signature'
-        end
-
         @validated[labels.hash] = labels
       end
 
       private
-
-      def match?(a, b)
-        a.keys.sort == b.keys.sort
-      end
 
       def validate_symbol(key)
         return true if key.is_a?(Symbol)

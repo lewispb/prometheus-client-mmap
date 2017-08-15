@@ -6,8 +6,6 @@ describe Prometheus::Client::MmapedValue do
 
   after(:all) do
     begin
-      # closing and unmapping files to allow them to be deleted
-      ObjectSpace.each_object(Prometheus::Client::MmapedDict, &:close)
       FileUtils.rm_rf(temp_dir)
     rescue StandardError => ex
       puts "Files cleanup caused #{ex}"
