@@ -1,4 +1,5 @@
 require 'prometheus/client/uses_value_type'
+require 'pry'
 
 module Prometheus
   module Client
@@ -27,7 +28,6 @@ module Prometheus
             registry.metrics.each do |metric|
               lines << format(HELP_LINE, metric.name, escape(metric.docstring))
               lines << format(TYPE_LINE, metric.name, metric.type)
-
               metric.values.each do |label_set, value|
                 representation(metric, label_set, value) { |l| lines << l }
               end
@@ -139,24 +139,24 @@ module Prometheus
           end
 
           def summary(name, set, value)
-            value.each do |q, v|
-              yield metric(name, format_labels(set.merge(quantile: q)), v.get)
+            value.get.each do |q, v|
+              yield metric(name, format_labels(set.merge(quantile: q)), v)
             end
 
             l = format_labels(set)
-            yield metric("#{name}_sum", l, value.sum.get)
-            yield metric("#{name}_count", l, value.total.get)
+            yield metric("#{name}_sum", l, value.get.sum)
+            yield metric("#{name}_count", l, value.get.total)
           end
 
           def histogram(name, set, value)
-            value.each do |q, v|
-              yield metric(name, format_labels(set.merge(le: q)), v.get)
+            value.get.each do |q, v|
+              yield metric(name, format_labels(set.merge(le: q)), v)
             end
-            yield metric(name, format_labels(set.merge(le: '+Inf')), value.total.get)
+            yield metric(name, format_labels(set.merge(le: '+Inf')), value.get.total)
 
             l = format_labels(set)
-            yield metric("#{name}_sum", l, value.sum.get)
-            yield metric("#{name}_count", l, value.total.get)
+            yield metric("#{name}_sum", l, value.get.sum)
+            yield metric("#{name}_count", l, value.get.total)
           end
 
           def metric(name, labels, value)
