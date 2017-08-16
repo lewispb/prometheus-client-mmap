@@ -93,7 +93,7 @@ module Prometheus
 
           def load_metrics(path)
             metrics = {}
-            Dir.glob(File.join(path, '*.db')).each do |f|
+            Dir.glob(File.join(path, '*.db')).sort.each do |f|
               parts = File.basename(f, '.db').split('_')
               type = parts[0].to_sym
               d = MmapedDict.new(f)

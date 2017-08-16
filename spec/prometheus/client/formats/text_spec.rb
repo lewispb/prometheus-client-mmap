@@ -133,21 +133,26 @@ xuq_count{code="ah"} 2
     context 'with sample metrics' do
       before do
         allow(Process).to receive(:pid).and_return(-1)
-        registry.counter(:counter, 'counter', {}).increment(a: 2)
-        registry.gauge(:gauge, 'gauge', {}, :all).set({ b: 1 }, 1)
-        registry.histogram(:histogram, 'histogram', {}).observe({a: 1}, 1)
+        counter = registry.counter(:counter, 'counter', {})
+        counter.increment(a: 1)
+        counter.increment(a: 2)
+        gauge = registry.gauge(:gauge, 'gauge', {}, :all)
+        gauge.set({ b: 1 }, 1)
+        gauge.set({ b: 2 }, 1)
+        registry.histogram(:histogram, 'histogram', {}).observe({ a: 1 }, 1)
         registry.summary(:summary, 'summary', {}).observe({ b: 1 }, 1)
       end
 
       it '.marshall_multiprocess' do
         expect(described_class.marshal_multiprocess(temp_dir)).to eq <<-'TEXT'
-        AAAAAA
 # HELP counter Multiprocess metric
 # TYPE counter counter
+counter{a="1"} 1.0
 counter{a="2"} 1.0
 # HELP gauge Multiprocess metric
 # TYPE gauge gauge
 gauge{b="1",pid="-1"} 1.0
+gauge{b="2",pid="-1"} 1.0
 # HELP histogram Multiprocess metric
 # TYPE histogram histogram
 histogram_sum{a="1"} 1.0
