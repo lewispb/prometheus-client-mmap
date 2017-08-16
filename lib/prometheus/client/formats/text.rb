@@ -38,10 +38,9 @@ module Prometheus
 
           def marshal_multiprocess(path = Prometheus::Client.configuration.multiprocess_files_dir)
             metrics = load_metrics(path)
-            processed_metrics = merge_metrics(metrics)
 
             lines = []
-            processed_metrics.each do |name, metric|
+            merge_metrics(metrics).each do |name, metric|
               lines << format(HELP_LINE, name, escape(metric[:help]))
               lines << format(TYPE_LINE, name, metric[:type])
 
