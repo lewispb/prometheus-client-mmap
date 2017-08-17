@@ -3,7 +3,8 @@ require 'mmap'
 
 module Prometheus
   module Client
-    class ParsingError < StandardError; end
+    class ParsingError < StandardError;
+    end
 
     # A dict of doubles, backed by an mmapped file.
     #
@@ -108,14 +109,13 @@ module Prometheus
         pos = 8
         values = []
         while pos < @used
-          encoded_len = @m[pos..-1].unpack('l')[0]
-          pos += 4
-          encoded = @m[pos..-1].unpack("A#{encoded_len}")[0]
-          padded_len = encoded_len + (8 - (encoded_len + 4) % 8)
-          pos += padded_len
-          value = @m[pos..-1].unpack('d')[0]
+          data = @m[pos..-1]
+          encoded_len = data.unpack('l')[0]
+          padding_len = 8 - (encoded_len + 4) % 8
+
+          encoded, value = data.unpack("@4A#{encoded_len}@#{padding_len}d")
           values << [encoded, value, pos]
-          pos += 8
+          pos += 4 + encoded_len + padding_len + 8
         end
         values
       end
