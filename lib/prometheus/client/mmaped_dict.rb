@@ -113,7 +113,7 @@ module Prometheus
           encoded_len = data.unpack('l')[0]
           padding_len = 8 - (encoded_len + 4) % 8
 
-          encoded, value = data.unpack("@4A#{encoded_len}@#{padding_len}d")
+          encoded, value = data.unpack(sprintf("@4A%d@%dd", encoded_len, padding_len))
           values << [encoded, value, pos]
           pos += 4 + encoded_len + padding_len + 8
         end
