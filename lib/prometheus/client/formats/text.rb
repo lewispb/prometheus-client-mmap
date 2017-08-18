@@ -1,4 +1,19 @@
 require 'prometheus/client/uses_value_type'
+require 'oj'
+#
+# module Aaa
+#   def [](*args)
+#     super(*args)
+#   end
+# end
+#
+# class String
+#   alias_method :aaa, :[]
+#
+#   def [](*args)
+#     aaa(*args)
+#   end
+# end
 
 module Prometheus
   module Client
@@ -96,11 +111,10 @@ module Prometheus
             Dir.glob(File.join(path, '*.db')).sort.each do |f|
               parts = File.basename(f, '.db').split('_')
               type = parts[0].to_sym
-              d = MmapedDict.new(f)
-
+              # d = MmapedDict.new(f)
               begin
-                d.all_values.each do |key, value|
-                  metric_name, name, labelnames, labelvalues = JSON.parse(key)
+                MmapedDict.all_values(f).each do |key, value|
+                  metric_name, name, labelnames, labelvalues = Oj.load(key)
                   metric = metrics.fetch(metric_name,
                                          metric_name: metric_name,
                                          help: 'Multiprocess metric',
@@ -117,8 +131,8 @@ module Prometheus
                   end
                   metrics[metric_name] = metric
                 end
-              ensure
-                d.close
+              # ensure
+                # d.close
               end
             end
             metrics
@@ -167,6 +181,7 @@ module Prometheus
             strings = set.each_with_object([]) do |(key, value), memo|
               memo << format(LABEL, key, escape(value, :label))
             end
+
 
             "{#{strings.join(SEPARATOR)}}"
           end
