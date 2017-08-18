@@ -4,7 +4,6 @@ require 'prometheus/client/uses_value_type'
 
 module Prometheus
   module Client
-    # Metric
     class Metric
       include UsesValueType
       attr_reader :name, :docstring, :base_labels
