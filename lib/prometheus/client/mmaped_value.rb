@@ -1,3 +1,4 @@
+require 'prometheus/client'
 require 'prometheus/client/mmaped_dict'
 require 'json'
 
@@ -7,10 +8,10 @@ module Prometheus
     class MmapedValue
       @@files = {}
       @@files_lock = Mutex.new
-      @@pid = Process.pid
+      @@pid = Prometheus::Client.pid
 
       def initialize(type, metric_name, name, labels, multiprocess_mode = '')
-        @pid = Process.pid
+        @pid = Prometheus::Client.pid
         @file_prefix = type.to_s
         @metric_name = metric_name
         @name = name
@@ -50,7 +51,7 @@ module Prometheus
       def self.reset_on_pid_change
         @@files_lock.synchronize do
           if pid_changed?
-            @@pid = Process.pid
+            @@pid = Prometheus::Client.pid
             @@files = {}
           end
         end
@@ -62,7 +63,7 @@ module Prometheus
       end
 
       def self.pid_changed?
-        @@pid != Process.pid
+        @@pid != Prometheus::Client.pid
       end
 
       def self.multiprocess
@@ -70,8 +71,8 @@ module Prometheus
       end
 
       def reinitialize
-        if @pid != Process.pid
-          @pid = Process.pid
+        if @pid != Prometheus::Client.pid
+          @pid = Prometheus::Client.pid
           initialize_file
         end
       end
