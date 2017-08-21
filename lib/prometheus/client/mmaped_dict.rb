@@ -16,7 +16,7 @@ module Prometheus
     #
     # TODO(julius): dealing with Mmap.new, truncate etc. errors?
     class MmapedDict
-      MINIMUM_SIZE = 4
+      MINIMUM_SIZE = 4.freeze
       attr_reader :m, :capacity, :used, :positions
 
       def initialize(filename)
@@ -27,33 +27,24 @@ module Prometheus
         raise ParsingError, "exception #{e} while processing metrics file #{@f.path}"
       end
 
-      # # Yield (key, value, pos). No locking is performed.
-      # def all_values
-      #   @m = Mmap.new(@f.path, 'rw', Mmap::MAP_SHARED)
-      #   @positions.map { |k, pos| [k, @m.slice(pos, pos + 7).unpack('d')[0]] }
-      # ensure
-      #   @m.close
-      # end
-
-      def self.all_values(f)
-        @m = Mmap.new(f, 'rw', Mmap::MAP_SHARED)
-        @used = @m[0..3].unpack('l')[0]
+      # Yield (key, value). No locking is performed.
+      def self.read_all_values(f)
+        m = Mmap.new(f, 'rw', Mmap::MAP_SHARED)
+        used, = m[0..3].unpack('l')
         pos = 8
         values = []
-        data = @m.slice(0..-1)
-        while pos < @used
-          # data = @m.slice(pos..-1)
-          encoded_len = data.unpack(sprintf('@%dl', pos))[0]
-          value_offset = 4 +  encoded_len + (8 - (encoded_len + 4) % 8)
+        while pos < used
+          data = m.slice(pos..-1)
+          encoded_len, = data.unpack('l')
+          value_offset = 4 + encoded_len + (8 - (encoded_len + 4) % 8)
 
-          encoded, value = data.unpack(sprintf('@%dA%d@%dd', pos + 4, encoded_len, pos + value_offset))
-          pos += value_offset
+          encoded, value = data.unpack(format('@4A%d@%dd', encoded_len, value_offset))
           values << [encoded, value]
-          pos += 8
+          pos += value_offset + 8
         end
         values
       ensure
-        @m.munmap
+        m.munmap
       end
 
       def read_value(key)
@@ -101,7 +92,7 @@ module Prometheus
           @used = 8
           @m[0..3] = [@used].pack('l')
         else
-          read_all_values.each do |key, _, pos|
+          read_all_positions.each do |key, _, pos|
             @positions[key] = pos
           end
         end
@@ -127,16 +118,16 @@ module Prometheus
       end
 
       # Yield (key, value, pos). No locking is performed.
-      def read_all_values
+      def read_all_positions
         pos = 8
         values = []
         while pos < @used
           data = @m.slice(pos..-1)
           encoded_len = data.unpack('l')[0]
           padding_len = 8 - (encoded_len + 4) % 8
-          encoded, value = data.unpack(sprintf("@4A%d@%dd@8", encoded_len, padding_len))
+          encoded = data.unpack(format('@4A%d', encoded_len))
           pos += 4 + encoded_len + padding_len
-          values << [encoded, value, pos]
+          values << [encoded, pos]
           pos += 8
         end
         values

@@ -98,7 +98,7 @@ module Prometheus
               parts = File.basename(f, '.db').split('_')
               type = parts[0].to_sym
 
-              MmapedDict.all_values(f).each do |key, value|
+              MmapedDict.read_all_values(f).each do |key, value|
                 metric_name, name, labelnames, labelvalues = Helper::JsonParser.load(key)
                 metric = metrics.fetch(metric_name,
                                        metric_name: metric_name,

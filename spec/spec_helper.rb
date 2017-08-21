@@ -1,5 +1,4 @@
 require 'simplecov'
-require 'coveralls'
 require 'sample_metrics'
 require 'temp_metrics_dir'
 
