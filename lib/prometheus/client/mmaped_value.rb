@@ -8,7 +8,7 @@ module Prometheus
     class MmapedValue
       @@files = {}
       @@files_lock = Mutex.new
-      @@pid = Prometheus::Client.pid
+      @@pid = -1
 
       def initialize(type, metric_name, name, labels, multiprocess_mode = '')
         @pid = Prometheus::Client.pid

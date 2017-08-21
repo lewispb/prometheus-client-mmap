@@ -1,19 +1,5 @@
 require 'prometheus/client/uses_value_type'
-require 'oj'
-#
-# module Aaa
-#   def [](*args)
-#     super(*args)
-#   end
-# end
-#
-# class String
-#   alias_method :aaa, :[]
-#
-#   def [](*args)
-#     aaa(*args)
-#   end
-# end
+require 'prometheus/client/helper/json_parser'
 
 module Prometheus
   module Client
@@ -111,28 +97,24 @@ module Prometheus
             Dir.glob(File.join(path, '*.db')).sort.each do |f|
               parts = File.basename(f, '.db').split('_')
               type = parts[0].to_sym
-              # d = MmapedDict.new(f)
-              begin
-                MmapedDict.all_values(f).each do |key, value|
-                  metric_name, name, labelnames, labelvalues = Oj.load(key)
-                  metric = metrics.fetch(metric_name,
-                                         metric_name: metric_name,
-                                         help: 'Multiprocess metric',
-                                         type: type,
-                                         samples: []
-                  )
-                  if type == :gauge
-                    pid = parts[2]
-                    metric[:multiprocess_mode] = parts[1]
-                    metric[:samples] += [[name, labelnames.zip(labelvalues) + [['pid', pid]], value]]
-                  else
-                    # The duplicates and labels are fixed in the next for.
-                    metric[:samples] += [[name, labelnames.zip(labelvalues), value]]
-                  end
-                  metrics[metric_name] = metric
+
+              MmapedDict.all_values(f).each do |key, value|
+                metric_name, name, labelnames, labelvalues = Helper::JsonParser.load(key)
+                metric = metrics.fetch(metric_name,
+                                       metric_name: metric_name,
+                                       help: 'Multiprocess metric',
+                                       type: type,
+                                       samples: []
+                )
+                if type == :gauge
+                  pid = parts[2]
+                  metric[:multiprocess_mode] = parts[1]
+                  metric[:samples] += [[name, labelnames.zip(labelvalues) + [['pid', pid]], value]]
+                else
+                  # The duplicates and labels are fixed in the next for.
+                  metric[:samples] += [[name, labelnames.zip(labelvalues), value]]
                 end
-              # ensure
-                # d.close
+                metrics[metric_name] = metric
               end
             end
             metrics
@@ -181,7 +163,6 @@ module Prometheus
             strings = set.each_with_object([]) do |(key, value), memo|
               memo << format(LABEL, key, escape(value, :label))
             end
-
 
             "{#{strings.join(SEPARATOR)}}"
           end

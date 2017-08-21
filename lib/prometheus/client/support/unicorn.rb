@@ -2,14 +2,14 @@ module Prometheus
   module Client
     module Support
       module Unicorn
-        def worker_pid_provider
+        def self.worker_pid_provider
           wid = worker_id
           Process.pid if wid.nil?
 
           "worker_id_#{wid}"
         end
 
-        def worker_id
+        def self.worker_id
           return unless defined?(::Unicorn::Worker)
 
           workers = ObjectSpace.each_object(::Unicorn::Worker)

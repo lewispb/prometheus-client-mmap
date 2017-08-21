@@ -7,7 +7,6 @@ def ruby_version?(constraint)
 end
 
 gem 'mmap2'
-gem 'oj'
 
 group :test do
   gem 'json', '< 2.0' if ruby_version?('< 2.0')
