@@ -4,6 +4,9 @@
     prometheus_multiproc_dir: tmp/
   script:
     - rspec # prevent us from pushing to coveralls
+  artifacts:
+    paths:
+      - coverage/
 
 ruby:2.2:
   <<: *test-job
@@ -20,3 +23,16 @@ before_script:
   - ruby -v
   - gem install bundler --no-ri --no-rdoc
   - bundle install -j $(nproc) --path vendor
+
+pages:
+  stage: deploy
+  dependencies:
+    - ruby:2.4
+  script:
+    - mv coverage/ public/
+  artifacts:
+    paths:
+      - public
+    expire_in: 30 days
+  only:
+    - master
