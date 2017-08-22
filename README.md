@@ -164,6 +164,27 @@ summary.get({ service: 'database' })
 # => { 0.5 => 0.1233122, 0.9 => 3.4323, 0.99 => 5.3428231 }
 ```
 
+## Pitfalls
+
+### PID cardinality
+
+In multiprocess setup e.g. running under Unicorn, having worker process restart often can
+lead to performance problems when proccesing metric files. By default each process using
+Prometheus metrics will create a set of files based on that process PID. With high worker
+churn this will lead to creation of thousands of files and in turn will cause very noticable 
+slowdown when displaying metrics
+
+To reduce this problem, a surrogate process id can be used. Set of all such IDs needs
+have low cardinality, and each process id must be unique among all running process.
+
+For Unicorn a worker id/number can be used to greatly speedup the metrics rendering.
+
+To use it add this line to your `configure` block:
+
+```ruby
+  config.pid_provider = Prometheus::Client::Support::Unicorn.method(:worker_pid_provider)
+```
+
 ## Tests
 
 Install necessary development gems with `bundle install` and run tests with

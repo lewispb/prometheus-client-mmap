@@ -1,6 +1,7 @@
 AllCops:
+    TargetRubyVersion: 2.2
     Exclude:
-        - lib/prometheus/client/version.rb
+      - lib/prometheus/client/version.rb
 
 AlignHash:
     EnforcedHashRocketStyle: table

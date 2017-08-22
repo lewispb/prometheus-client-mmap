@@ -1,3 +1,4 @@
+require 'spec_helper'
 require 'prometheus/client/formats/text'
 require 'prometheus/client/mmaped_value'
 
@@ -109,42 +110,23 @@ xuq_count{code="ah"} 2
     end
   end
 
-  context 'multi process metrics' do
-    def temp_dir
-      @temp_dir ||= Dir.mktmpdir('mmaped_value_text')
-    end
-
+  context 'multi process metrics', :temp_metrics_dir do
     let(:registry) { Prometheus::Client::Registry.new }
 
-    after(:all) do
-      begin
-        FileUtils.rm_rf(temp_dir)
-      rescue StandardError => ex
-        puts "Files cleanup caused #{ex}"
-      end
-    end
-
     before do
-      allow(Prometheus::Client.configuration).to receive(:multiprocess_files_dir).and_return(temp_dir)
+      allow(Prometheus::Client.configuration).to receive(:multiprocess_files_dir).and_return(temp_metrics_dir)
       # reset all current metrics
       Prometheus::Client::MmapedValue.class_variable_set(:@@files, {})
     end
 
-    context 'with sample metrics' do
+    context 'with sample metrics', :temp_metrics_dir, :sample_metrics do
       before do
-        allow(Process).to receive(:pid).and_return(-1)
-        counter = registry.counter(:counter, 'counter', {})
-        counter.increment(a: 1)
-        counter.increment(a: 2)
-        gauge = registry.gauge(:gauge, 'gauge', {}, :all)
-        gauge.set({ b: 1 }, 1)
-        gauge.set({ b: 2 }, 1)
-        registry.histogram(:histogram, 'histogram', {}).observe({ a: 1 }, 1)
-        registry.summary(:summary, 'summary', {}).observe({ b: 1 }, 1)
+        allow(Prometheus::Client.configuration).to receive(:pid_provider).and_return(-> { -1 })
+        add_simple_metrics(registry)
       end
 
-      it '.marshall_multiprocess' do
-        expect(described_class.marshal_multiprocess(temp_dir)).to eq <<-'TEXT'
+      it '.marshal_multiprocess' do
+        expect(described_class.marshal_multiprocess(temp_metrics_dir)).to eq <<-'TEXT'
 # HELP counter Multiprocess metric
 # TYPE counter counter
 counter{a="1"} 1.0
@@ -176,13 +158,21 @@ summary_count{b="1"} 1.0
       end
     end
 
+    context 'when OJ is availabel uses OJ to parse keys' do
+      let(:oj) { double(oj) }
+      before do
+        stub_const 'Oj', oj
+        allow(oj).to receive(:load)
+      end
+    end
+
     context 'with metric having whitespace and UTF chars' do
       before do
         registry.gauge(:gauge, "bar description\nwith newline", { umlauts: 'Björn', utf: '佖佥' }, :all).set({ umlauts: 'Björn', utf: '佖佥' }, 1)
       end
 
       xit '.marshall_multiprocess' do
-        expect(described_class.marshal_multiprocess(temp_dir)).to eq <<-'TEXT'
+        expect(descrbed_class.marshal_multiprocess(temp_metrics_dir)).to eq <<-'TEXT'
 TODO...
         TEXT
       end

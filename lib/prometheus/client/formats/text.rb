@@ -1,4 +1,5 @@
 require 'prometheus/client/uses_value_type'
+require 'prometheus/client/helper/json_parser'
 
 module Prometheus
   module Client
@@ -96,29 +97,24 @@ module Prometheus
             Dir.glob(File.join(path, '*.db')).sort.each do |f|
               parts = File.basename(f, '.db').split('_')
               type = parts[0].to_sym
-              d = MmapedDict.new(f)
 
-              begin
-                d.all_values.each do |key, value|
-                  metric_name, name, labelnames, labelvalues = JSON.parse(key)
-                  metric = metrics.fetch(metric_name,
-                                         metric_name: metric_name,
-                                         help: 'Multiprocess metric',
-                                         type: type,
-                                         samples: []
-                  )
-                  if type == :gauge
-                    pid = parts[2]
-                    metric[:multiprocess_mode] = parts[1]
-                    metric[:samples] += [[name, labelnames.zip(labelvalues) + [['pid', pid]], value]]
-                  else
-                    # The duplicates and labels are fixed in the next for.
-                    metric[:samples] += [[name, labelnames.zip(labelvalues), value]]
-                  end
-                  metrics[metric_name] = metric
+              MmapedDict.read_all_values(f).each do |key, value|
+                metric_name, name, labelnames, labelvalues = Helper::JsonParser.load(key)
+                metric = metrics.fetch(metric_name,
+                                       metric_name: metric_name,
+                                       help: 'Multiprocess metric',
+                                       type: type,
+                                       samples: []
+                )
+                if type == :gauge
+                  pid = parts[2]
+                  metric[:multiprocess_mode] = parts[1]
+                  metric[:samples] += [[name, labelnames.zip(labelvalues) + [['pid', pid]], value]]
+                else
+                  # The duplicates and labels are fixed in the next for.
+                  metric[:samples] += [[name, labelnames.zip(labelvalues), value]]
                 end
-              ensure
-                d.close
+                metrics[metric_name] = metric
               end
             end
             metrics

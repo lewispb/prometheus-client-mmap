@@ -7,9 +7,10 @@ def ruby_version?(constraint)
 end
 
 gem 'mmap2'
+
 group :test do
   gem 'json', '< 2.0' if ruby_version?('< 2.0')
-  gem 'coveralls'
+  gem 'simplecov'
   gem 'rack', '< 2.0' if ruby_version?('< 2.2.2')
   gem 'rack-test'
   gem 'rake'

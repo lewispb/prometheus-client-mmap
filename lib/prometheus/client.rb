@@ -25,6 +25,10 @@ module Prometheus
         configuration.logger
       end
 
+      def pid
+        configuration.pid_provider.call
+      end
+
       def reinitialize_on_pid_change
         ::Prometheus::Client::MmapedValue.reinitialize_on_pid_change
       end
