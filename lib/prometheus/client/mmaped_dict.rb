@@ -65,6 +65,10 @@ module Prometheus
         @m[pos..pos + 7] = [value].pack('d')
       end
 
+      def path
+        @f.path unless @f.nil?
+      end
+
       def close
         @m.munmap
       rescue TypeError => e

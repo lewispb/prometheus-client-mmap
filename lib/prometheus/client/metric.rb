@@ -31,9 +31,10 @@ module Prometheus
 
       # Returns the value for the given label set
       def get(labels = {})
-        @validator.valid?(labels)
+        label_set = label_set_for(labels)
+        @validator.valid?(label_set)
 
-        @values[labels].get
+        @values[label_set].get
       end
 
       # Returns all label sets with their values
@@ -46,6 +47,10 @@ module Prometheus
       end
 
       private
+
+      def touch_default_value
+        @values[label_set_for({})]
+      end
 
       def default(labels)
         value_object(type, @name, @name, labels)
@@ -64,7 +69,7 @@ module Prometheus
       end
 
       def label_set_for(labels)
-        @validator.validate(labels)
+        @validator.validate(@base_labels.merge(labels))
       end
 
       def synchronize(&block)
