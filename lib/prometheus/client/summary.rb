@@ -46,7 +46,7 @@ module Prometheus
         @validator.valid?(labels)
 
         synchronize do
-          Value.new(@values[labels].sum)
+          @values[labels].sum
         end
       end
 

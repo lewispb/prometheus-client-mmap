@@ -107,7 +107,7 @@ module Prometheus
                                        samples: []
                 )
                 if type == :gauge
-                  pid = parts[2]
+                  pid = parts[2..-1].join('_')
                   metric[:multiprocess_mode] = parts[1]
                   metric[:samples] += [[name, labelnames.zip(labelvalues) + [['pid', pid]], value]]
                 else

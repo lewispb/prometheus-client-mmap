@@ -78,33 +78,33 @@ describe Prometheus::Client::Formats::Text do
 
     describe '.marshal' do
       it 'returns a Text format version 0.0.4 compatible representation' do
-        expect(subject.marshal(registry)).to eql <<-'TEXT'
-# HELP foo foo description
-# TYPE foo counter
-foo{umlauts="Björn",utf="佖佥",code="red"} 42
-foo{umlauts="Björn",utf="佖佥",code="green"} 3.14e+42
-foo{umlauts="Björn",utf="佖佥",code="blue"} -1.23e-45
-# HELP bar bar description\nwith newline
-# TYPE bar gauge
-bar{status="success",code="pink"} 15
-# HELP baz baz "description" \\escaping
-# TYPE baz counter
-baz{text="with \"quotes\", \\escape \n and newline"} 15
-# HELP qux qux description
-# TYPE qux summary
-qux{for="sake",code="1",quantile="0.5"} 4.2
-qux{for="sake",code="1",quantile="0.9"} 8.32
-qux{for="sake",code="1",quantile="0.99"} 15.3
-qux_sum{for="sake",code="1"} 1243.21
-qux_count{for="sake",code="1"} 93
-# HELP xuq xuq description
-# TYPE xuq histogram
-xuq{code="ah",le="10"} 1
-xuq{code="ah",le="20"} 2
-xuq{code="ah",le="30"} 2
-xuq{code="ah",le="+Inf"} 2
-xuq_sum{code="ah"} 15.2
-xuq_count{code="ah"} 2
+        expect(subject.marshal(registry)).to eql <<-'TEXT'.gsub(/^\s+/, '')
+          # HELP foo foo description
+          # TYPE foo counter
+          foo{umlauts="Björn",utf="佖佥",code="red"} 42
+          foo{umlauts="Björn",utf="佖佥",code="green"} 3.14e+42
+          foo{umlauts="Björn",utf="佖佥",code="blue"} -1.23e-45
+          # HELP bar bar description\nwith newline
+          # TYPE bar gauge
+          bar{status="success",code="pink"} 15
+          # HELP baz baz "description" \\escaping
+          # TYPE baz counter
+          baz{text="with \"quotes\", \\escape \n and newline"} 15
+          # HELP qux qux description
+          # TYPE qux summary
+          qux{for="sake",code="1",quantile="0.5"} 4.2
+          qux{for="sake",code="1",quantile="0.9"} 8.32
+          qux{for="sake",code="1",quantile="0.99"} 15.3
+          qux_sum{for="sake",code="1"} 1243.21
+          qux_count{for="sake",code="1"} 93
+          # HELP xuq xuq description
+          # TYPE xuq histogram
+          xuq{code="ah",le="10"} 1
+          xuq{code="ah",le="20"} 2
+          xuq{code="ah",le="30"} 2
+          xuq{code="ah",le="+Inf"} 2
+          xuq_sum{code="ah"} 15.2
+          xuq_count{code="ah"} 2
         TEXT
       end
     end
@@ -119,41 +119,89 @@ xuq_count{code="ah"} 2
       Prometheus::Client::MmapedValue.class_variable_set(:@@files, {})
     end
 
-    context 'with sample metrics', :temp_metrics_dir, :sample_metrics do
+    context 'pid provider returns compound ID',:temp_metrics_dir, :sample_metrics do
+      before do
+        allow(Prometheus::Client.configuration).to receive(:pid_provider).and_return(-> { 'pid_provider_id_1' })
+        # Prometheus::Client::MmapedValue.class_variable_set(:@@files, {})
+        add_simple_metrics(registry)
+      end
+
+      it '.marshal_multiprocess' do
+        expect(described_class.marshal_multiprocess(temp_metrics_dir)).to eq <<-'TEXT'.gsub(/^\s+/, '')
+          # HELP counter Multiprocess metric
+          # TYPE counter counter
+          counter{b="1",a="1"} 1.0
+          counter{b="1",a="2"} 1.0
+          counter{b="2",a="1"} 1.0
+          # HELP gauge_with_pid Multiprocess metric
+          # TYPE gauge_with_pid gauge
+          gauge_with_pid{b="1",c="1",pid="pid_provider_id_1"} 1.0
+          # HELP gauge Multiprocess metric
+          # TYPE gauge gauge
+          gauge{b="1"} 1.0
+          gauge{b="2"} 1.0
+          # HELP histogram Multiprocess metric
+          # TYPE histogram histogram
+          histogram_sum{a="1"} 1.0
+          histogram_count{a="1"} 1.0
+          histogram_bucket{a="1",le="0.005"} 0.0
+          histogram_bucket{a="1",le="0.01"} 0.0
+          histogram_bucket{a="1",le="0.025"} 0.0
+          histogram_bucket{a="1",le="0.05"} 0.0
+          histogram_bucket{a="1",le="0.1"} 0.0
+          histogram_bucket{a="1",le="0.25"} 0.0
+          histogram_bucket{a="1",le="0.5"} 0.0
+          histogram_bucket{a="1",le="1"} 1.0
+          histogram_bucket{a="1",le="2.5"} 1.0
+          histogram_bucket{a="1",le="5"} 1.0
+          histogram_bucket{a="1",le="10"} 1.0
+          # HELP summary Multiprocess metric
+          # TYPE summary summary
+          summary_sum{a="1",b="1"} 1.0
+          summary_count{a="1",b="1"} 1.0
+        TEXT
+      end
+    end
+
+    context 'pid provider returns numerical value', :temp_metrics_dir, :sample_metrics do
       before do
         allow(Prometheus::Client.configuration).to receive(:pid_provider).and_return(-> { -1 })
         add_simple_metrics(registry)
       end
 
       it '.marshal_multiprocess' do
-        expect(described_class.marshal_multiprocess(temp_metrics_dir)).to eq <<-'TEXT'
-# HELP counter Multiprocess metric
-# TYPE counter counter
-counter{a="1"} 1.0
-counter{a="2"} 1.0
-# HELP gauge Multiprocess metric
-# TYPE gauge gauge
-gauge{b="1",pid="-1"} 1.0
-gauge{b="2",pid="-1"} 1.0
-# HELP histogram Multiprocess metric
-# TYPE histogram histogram
-histogram_sum{a="1"} 1.0
-histogram_count{a="1"} 1.0
-histogram_bucket{a="1",le="0.005"} 0.0
-histogram_bucket{a="1",le="0.01"} 0.0
-histogram_bucket{a="1",le="0.025"} 0.0
-histogram_bucket{a="1",le="0.05"} 0.0
-histogram_bucket{a="1",le="0.1"} 0.0
-histogram_bucket{a="1",le="0.25"} 0.0
-histogram_bucket{a="1",le="0.5"} 0.0
-histogram_bucket{a="1",le="1"} 1.0
-histogram_bucket{a="1",le="2.5"} 1.0
-histogram_bucket{a="1",le="5"} 1.0
-histogram_bucket{a="1",le="10"} 1.0
-# HELP summary Multiprocess metric
-# TYPE summary summary
-summary_sum{b="1"} 1.0
-summary_count{b="1"} 1.0
+        expect(described_class.marshal_multiprocess(temp_metrics_dir)).to eq <<-'TEXT'.gsub(/^\s+/, '')
+          # HELP counter Multiprocess metric
+          # TYPE counter counter
+          counter{b="1",a="1"} 1.0
+          counter{b="1",a="2"} 1.0
+          counter{b="2",a="1"} 1.0
+          # HELP gauge_with_pid Multiprocess metric
+          # TYPE gauge_with_pid gauge
+          gauge_with_pid{b="1",c="1",pid="-1"} 1.0
+          # HELP gauge Multiprocess metric
+          # TYPE gauge gauge
+          gauge{b="1"} 1.0
+          gauge{b="2"} 1.0
+          # HELP histogram Multiprocess metric
+          # TYPE histogram histogram
+          histogram_sum{a="1"} 1.0
+          histogram_count{a="1"} 1.0
+          histogram_bucket{a="1",le="0.005"} 0.0
+          histogram_bucket{a="1",le="0.01"} 0.0
+          histogram_bucket{a="1",le="0.025"} 0.0
+          histogram_bucket{a="1",le="0.05"} 0.0
+          histogram_bucket{a="1",le="0.1"} 0.0
+          histogram_bucket{a="1",le="0.25"} 0.0
+          histogram_bucket{a="1",le="0.5"} 0.0
+          histogram_bucket{a="1",le="1"} 1.0
+          histogram_bucket{a="1",le="2.5"} 1.0
+          histogram_bucket{a="1",le="5"} 1.0
+          histogram_bucket{a="1",le="10"} 1.0
+          # HELP summary Multiprocess metric
+          # TYPE summary summary
+          summary_sum{a="1",b="1"} 1.0
+          summary_count{a="1",b="1"} 1.0
         TEXT
       end
     end
@@ -166,13 +214,13 @@ summary_count{b="1"} 1.0
       end
     end
 
-    context 'with metric having whitespace and UTF chars' do
+    context 'with metric having whitespace and UTF chars', :temp_metrics_dir do
       before do
         registry.gauge(:gauge, "bar description\nwith newline", { umlauts: 'Björn', utf: '佖佥' }, :all).set({ umlauts: 'Björn', utf: '佖佥' }, 1)
       end
 
       xit '.marshall_multiprocess' do
-        expect(descrbed_class.marshal_multiprocess(temp_metrics_dir)).to eq <<-'TEXT'
+        expect(described_class.marshal_multiprocess(temp_metrics_dir)).to eq <<-'TEXT'.gsub(/^\s+/, '')
 TODO...
         TEXT
       end
