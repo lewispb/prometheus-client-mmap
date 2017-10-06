@@ -14,7 +14,7 @@ module Prometheus
     # size of the next field, a utf-8 encoded string key, padding to an 8 byte
     # alignment, and then a 8 byte float which is the value.
     class MmapedDict
-      MINIMUM_SIZE = 8.freeze
+      MINIMUM_SIZE = 8
       attr_reader :m, :capacity, :used, :positions
 
       def initialize(filename)
@@ -27,7 +27,7 @@ module Prometheus
 
       # Yield (key, value). No locking is performed.
       def self.read_all_values(f)
-        m = Mmap.new(f, 'rw', Mmap::MAP_SHARED)
+        m = Mmap.new(f, 'r', Mmap::MAP_PRIVATE)
 
         used, = m[0..7].unpack('@4l')
 
