@@ -86,6 +86,7 @@ module Prometheus
             end
 
             filename = File.join(Prometheus::Client.configuration.multiprocess_files_dir, "#{@file_prefix}_#{@@pid}.db")
+
             @@files[@file_prefix] = MmapedDict.new(filename)
           end
         end

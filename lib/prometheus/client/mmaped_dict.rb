@@ -1,5 +1,5 @@
+require 'prometheus/client/helper/mmaped_file'
 require 'prometheus/client'
-require 'mmap'
 
 module Prometheus
   module Client
@@ -27,8 +27,9 @@ module Prometheus
 
       # Yield (key, value). No locking is performed.
       def self.read_all_values(f)
-        m = Mmap.new(f, 'r', Mmap::MAP_PRIVATE)
+        m = Helper::MmapedFile.open(f)
 
+        # used = m.used
         used, = m[0..7].unpack('@4l')
 
         pos = 12 # pid + used + padding offset
@@ -49,7 +50,7 @@ module Prometheus
       end
 
       def self.each_entry(m)
-        used, = m[0..7].unpack('@4l')
+        used = m[0..7].unpack('@4l')
         pos = 12 # pid + used + padding offset
         while pos < used
           data = m.slice(pos..-1)
@@ -103,18 +104,16 @@ module Prometheus
         @f.truncate(initial_mmap_file_size) if @f.size < MINIMUM_SIZE
 
         @capacity = @f.size
-        @m = Mmap.new(@f.path, 'rw', Mmap::MAP_SHARED)
+        @m = Helper::MmapedFile.open(@f.path)
         # @m.mlock # TODO: Why does this raise an error?
 
+        @m.used = 12 if @m.used.zero?
+
+        @used = @m.used
+
         @positions = {}
-        @used, = @m[0..7].unpack('@4l')
-        if @used == 0
-          @used = 12
-          @m[4..7] = [@used].pack('l')
-        else
-          read_all_positions.each do |key, _, pos|
-            @positions[key] = pos
-          end
+        read_all_positions.each do |key, _, pos|
+          @positions[key] = pos
         end
       end
 
@@ -127,13 +126,14 @@ module Prometheus
           @capacity *= 2
           @f.truncate(@capacity)
           @m.unmap
-          @m = Mmap.new(@f.path, 'rw', Mmap::MAP_SHARED)
+          @m = Helper::MmapedFile.open(@f.path)
         end
         @m[@used..@used + value.length] = value
 
         # Update how much space we've used.
         @used += value.length
-        @m[4..7] = [@used].pack('l')
+        @m.used = @used
+        # @m[4..7] = [@used].pack('l')
         @positions[key] = @used - 8
       end
 
