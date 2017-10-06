@@ -13,10 +13,8 @@ module Prometheus
     # There's then a number of entries, consisting of a 4 byte int which is the
     # size of the next field, a utf-8 encoded string key, padding to an 8 byte
     # alignment, and then a 8 byte float which is the value.
-    #
-    # TODO(julius): dealing with Mmap.new, truncate etc. errors?
     class MmapedDict
-      MINIMUM_SIZE = 4.freeze
+      MINIMUM_SIZE = 8.freeze
       attr_reader :m, :capacity, :used, :positions
 
       def initialize(filename)
@@ -30,12 +28,15 @@ module Prometheus
       # Yield (key, value). No locking is performed.
       def self.read_all_values(f)
         m = Mmap.new(f, 'rw', Mmap::MAP_SHARED)
-        used, = m[0..3].unpack('l')
-        pos = 8
+
+        used, = m[0..7].unpack('@4l')
+
+        pos = 12 # pid + used + padding offset
         values = []
         while pos < used
           data = m.slice(pos..-1)
           encoded_len, = data.unpack('l')
+
           value_offset = 4 + encoded_len + (8 - (encoded_len + 4) % 8)
 
           encoded, value = data.unpack(format('@4A%d@%dd', encoded_len, value_offset))
@@ -45,6 +46,21 @@ module Prometheus
         values
       ensure
         m.munmap
+      end
+
+      def self.each_entry(m)
+        used, = m[0..7].unpack('@4l')
+        pos = 12 # pid + used + padding offset
+        while pos < used
+          data = m.slice(pos..-1)
+          encoded_len, = data.unpack('l')
+          padding_len = 8 - (encoded_len + 4) % 8
+          value_offset = 4 + encoded_len + padding_len
+
+          yield data, encoded_len, padding_len, value_offset
+
+          pos += value_offset + 8
+        end
       end
 
       def read_value(key)
@@ -91,10 +107,10 @@ module Prometheus
         # @m.mlock # TODO: Why does this raise an error?
 
         @positions = {}
-        @used = @m[0..3].unpack('l')[0]
+        @used, = @m[0..7].unpack('@4l')
         if @used == 0
-          @used = 8
-          @m[0..3] = [@used].pack('l')
+          @used = 12
+          @m[4..7] = [@used].pack('l')
         else
           read_all_positions.each do |key, _, pos|
             @positions[key] = pos
@@ -117,13 +133,13 @@ module Prometheus
 
         # Update how much space we've used.
         @used += value.length
-        @m[0..3] = [@used].pack('l')
+        @m[4..7] = [@used].pack('l')
         @positions[key] = @used - 8
       end
 
       # Yield (key, value, pos). No locking is performed.
       def read_all_positions
-        pos = 8
+        pos = 12
         values = []
         while pos < @used
           data = @m.slice(pos..-1)
