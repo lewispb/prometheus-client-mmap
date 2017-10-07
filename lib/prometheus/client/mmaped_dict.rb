@@ -29,39 +29,12 @@ module Prometheus
       def self.read_all_values(f)
         m = Helper::MmapedFile.open(f)
 
-        # used = m.used
-        used, = m[0..7].unpack('@4l')
-
-        pos = 12 # pid + used + padding offset
-        values = []
-        while pos < used
-          data = m.slice(pos..-1)
-          encoded_len, = data.unpack('l')
-
-          value_offset = 4 + encoded_len + (8 - (encoded_len + 4) % 8)
-
+        m.entries.map do |data, encoded_len, _padding_len, value_offset|
           encoded, value = data.unpack(format('@4A%d@%dd', encoded_len, value_offset))
-          values << [encoded, value]
-          pos += value_offset + 8
+          [encoded, value]
         end
-        values
       ensure
         m.munmap
-      end
-
-      def self.each_entry(m)
-        used = m[0..7].unpack('@4l')
-        pos = 12 # pid + used + padding offset
-        while pos < used
-          data = m.slice(pos..-1)
-          encoded_len, = data.unpack('l')
-          padding_len = 8 - (encoded_len + 4) % 8
-          value_offset = 4 + encoded_len + padding_len
-
-          yield data, encoded_len, padding_len, value_offset
-
-          pos += value_offset + 8
-        end
       end
 
       def read_value(key)
@@ -139,18 +112,10 @@ module Prometheus
 
       # Yield (key, value, pos). No locking is performed.
       def read_all_positions
-        pos = 12
-        values = []
-        while pos < @used
-          data = @m.slice(pos..-1)
-          encoded_len = data.unpack('l')[0]
-          padding_len = 8 - (encoded_len + 4) % 8
-          encoded = data.unpack(format('@4A%d', encoded_len))
-          pos += 4 + encoded_len + padding_len
-          values << [encoded, pos]
-          pos += 8
+        @m.entries.map do |data, encoded_len, _padding_len, value_offset|
+          encoded, = data.unpack(format('@4A%d', encoded_len))
+          [encoded, value_offset]
         end
-        values
       end
     end
   end

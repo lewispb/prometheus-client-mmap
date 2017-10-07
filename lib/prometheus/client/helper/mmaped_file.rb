@@ -50,6 +50,24 @@ module Prometheus
           Prometheus::Client.configuration.initial_mmap_file_size
         end
 
+        def entries
+          Enumerator.new do |yielder|
+            used_ = used # cache used to avoid unnecessary unpack operations
+
+            pos = 12 # pid + used + padding offset
+            while pos < used_
+              data = slice(pos..-1)
+              encoded_len, = data.unpack('l')
+              padding_len = 8 - (encoded_len + 4) % 8
+              value_offset = 4 + encoded_len + padding_len
+
+              yielder.yield data, encoded_len, padding_len, value_offset
+
+              pos += value_offset + 8
+            end
+          end
+        end
+
         class << self
           def open_readonly(filepath)
             MmapedFile.new(filepath, 'r', Mmap::MAP_PRIVATE)
