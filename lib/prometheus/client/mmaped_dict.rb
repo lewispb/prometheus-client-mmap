@@ -19,10 +19,10 @@ module Prometheus
 
       def initialize(filename)
         @mutex = Mutex.new
-        @f = File.open(filename, 'a+b')
-        process_file
+
+        process_file(filename)
       rescue StandardError => e
-        raise ParsingError, "exception #{e} while processing metrics file #{@f.path}"
+        raise ParsingError, "exception #{e} while processing metrics file #{path}"
       end
 
       # Yield (key, value). No locking is performed.
@@ -56,15 +56,13 @@ module Prometheus
       end
 
       def path
-        @f.path unless @f.nil?
+        @m.filepath unless @m.nil?
       end
 
       def close
         @m.munmap
       rescue TypeError => e
         Prometheus::Client.logger.warn("munmap raised error #{e}")
-      ensure
-        @f.close
       end
 
       def initial_mmap_file_size
@@ -73,8 +71,8 @@ module Prometheus
 
       private
 
-      def process_file
-        @m = Helper::MmapedFile.open(@f.path)
+      def process_file(filename)
+        @m = Helper::MmapedFile.open(filename)
         @capacity = @m.capacity
         # @m.mlock # TODO: Ensure memory is locked to RAM
 
