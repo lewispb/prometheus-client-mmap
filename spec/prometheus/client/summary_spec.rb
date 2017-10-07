@@ -7,10 +7,10 @@ describe Prometheus::Client::Summary do
   let(:summary) { Prometheus::Client::Summary.new(:bar, 'bar description') }
 
   it_behaves_like Prometheus::Client::Metric do
-    let(:type) { Hash }
+    let(:type) { Fixnum }
   end
 
-  xdescribe '#observe' do
+  describe '#observe' do
     it 'records the given value' do
       expect do
         summary.observe({}, 5)
