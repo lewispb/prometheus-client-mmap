@@ -81,7 +81,6 @@ module Prometheus
         @@files_lock.synchronize do
           unless @@files.has_key?(@file_prefix)
             unless @file.nil?
-              puts @file
               @file.close
             end
 
@@ -111,12 +110,15 @@ module Prometheus
         @file.write_value(key, val)
       rescue StandardError => e
         Prometheus::Client.logger.warn("writing value to #{@file.path} failed with #{e}")
+        Prometheus::Client.logger.debug(e.backtrace.join("\n"))
       end
 
       def read_value(key)
         @file.read_value(key)
       rescue StandardError => e
         Prometheus::Client.logger.warn("reading value from #{@file.path} failed with #{e}")
+        Prometheus::Client.logger.debug(e.backtrace.join("\n"))
+        0
       end
     end
   end

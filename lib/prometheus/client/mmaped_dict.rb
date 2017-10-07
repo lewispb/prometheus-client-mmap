@@ -101,11 +101,9 @@ module Prometheus
       private
 
       def process_file
-        @f.truncate(initial_mmap_file_size) if @f.size < MINIMUM_SIZE
-
-        @capacity = @f.size
         @m = Helper::MmapedFile.open(@f.path)
-        # @m.mlock # TODO: Why does this raise an error?
+        @capacity = @m.capacity
+        # @m.mlock # TODO: Ensure memory is locked to RAM
 
         @m.used = 12 if @m.used.zero?
 
@@ -122,12 +120,14 @@ module Prometheus
         # Pad to be 8-byte aligned.
         padded = key + (' ' * (8 - (key.length + 4) % 8))
         value = [key.length, padded, 0.0].pack("lA#{padded.length}d")
-        while @used + value.length > @capacity
-          @capacity *= 2
-          @f.truncate(@capacity)
+
+        while @used + value.length > @m.capacity
+          File.truncate(@m.filepath, @m.capacity * 2)
+
           @m.unmap
-          @m = Helper::MmapedFile.open(@f.path)
+          @m = Helper::MmapedFile.open(@m.filepath)
         end
+
         @m[@used..@used + value.length] = value
 
         # Update how much space we've used.
