@@ -35,15 +35,31 @@ module Prometheus
           self[4..7] = [value].pack('l')
         end
 
-        def locked?
+        def locked_to_process?
           pid > 0
         end
 
-        def lock
-          self.pid = Process.pid
-
-          # check if PID was correctly written
+        def is_lock_owner?
           pid == Process.pid
+        end
+
+        def lock_to_process
+          return true if is_lock_owner?
+
+          if locked_to_process?
+            false
+          else
+            self.pid = Process.pid
+
+            # check if PID was correctly written
+            is_lock_owner?
+          end
+        end
+
+        def unlock
+          return unless is_lock_owner?
+
+          self.pid = 0
         end
 
         def initial_mmap_file_size
@@ -68,6 +84,10 @@ module Prometheus
           end
         end
 
+        def close
+          self.munmap
+        end
+
         class << self
           def open_readonly(filepath)
             MmapedFile.new(filepath, 'r', Mmap::MAP_PRIVATE)
@@ -77,11 +97,26 @@ module Prometheus
             MmapedFile.new(filepath, 'rw', Mmap::MAP_SHARED)
           end
 
-          def try_exclusive_open(filepath)
+          def lock_to_process(filepath)
             m = open(filepath)
-            if locked? && lock
-
+            if m.lock_to_process
+              Kernel.at_exit do
+                open(filepath).unlock
+              end
             end
+          ensure
+            m.close
+          end
+
+          def ensure_process_exclusive_file(file_prefix)
+            path = nil
+            filename_number = 0
+            until path && Helper::MmapedFile.lock_to_process(path)
+              filename = "#{file_prefix}_#{Prometheus::Client.pid}-#{filename_number}.db"
+              path = File.join(Prometheus::Client.configuration.multiprocess_files_dir, filename)
+              filename_number += 1
+            end
+            path
           end
         end
       end

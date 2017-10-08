@@ -84,7 +84,7 @@ module Prometheus
               @file.close
             end
 
-            filename = File.join(Prometheus::Client.configuration.multiprocess_files_dir, "#{@file_prefix}_#{@@pid}.db")
+            filename = Helper::MmapedFile.ensure_process_exclusive_file(@file_prefix)
 
             @@files[@file_prefix] = MmapedDict.new(filename)
           end

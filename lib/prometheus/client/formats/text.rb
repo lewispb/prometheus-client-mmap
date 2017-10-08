@@ -96,6 +96,7 @@ module Prometheus
             metrics = {}
             Dir.glob(File.join(path, '*.db')).sort.each do |f|
               parts = File.basename(f, '.db').split('_')
+              parts[-1].gsub!(/(?<=.)-\d+/, '') # remove trailing file number
               type = parts[0].to_sym
 
               MmapedDict.read_all_values(f).each do |key, value|
