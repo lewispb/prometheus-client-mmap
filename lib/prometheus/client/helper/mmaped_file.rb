@@ -39,12 +39,12 @@ module Prometheus
           pid > 0
         end
 
-        def is_lock_owner?
+        def lock_owner?
           pid == Process.pid
         end
 
         def lock_to_process
-          return true if is_lock_owner?
+          return true if lock_owner?
 
           if locked_to_process?
             false
@@ -52,12 +52,12 @@ module Prometheus
             self.pid = Process.pid
 
             # check if PID was correctly written
-            is_lock_owner?
+            lock_owner?
           end
         end
 
         def unlock
-          return unless is_lock_owner?
+          return unless lock_owner?
 
           self.pid = 0
         end
