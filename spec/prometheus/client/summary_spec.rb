@@ -7,7 +7,7 @@ describe Prometheus::Client::Summary do
   let(:summary) { Prometheus::Client::Summary.new(:bar, 'bar description') }
 
   it_behaves_like Prometheus::Client::Metric do
-    let(:type) { Fixnum }
+    let(:type) { Float }
   end
 
   describe '#observe' do

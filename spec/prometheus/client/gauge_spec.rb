@@ -7,7 +7,7 @@ describe Prometheus::Client::Gauge do
   let(:gauge) { Prometheus::Client::Gauge.new(:foo, 'foo description', test: nil) }
 
   it_behaves_like Prometheus::Client::Metric do
-    let(:type) { Fixnum }
+    let(:type) { Float }
   end
 
   describe '#set' do
