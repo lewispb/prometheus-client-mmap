@@ -6,14 +6,14 @@ module Prometheus
     module Helper
       class MmapedFile < Mmap
         MINIMUM_SIZE = 8
-        attr_reader :filepath, :capacity
+        attr_reader :filepath, :size
 
         def initialize(filepath, mode = 'r', protection = Mmap::MAP_SHARED, options = {})
           @filepath = filepath
 
           File.open(filepath, 'a+b') do |file|
             file.truncate(initial_mmap_file_size) if file.size < MINIMUM_SIZE
-            @capacity = file.size
+            @size = file.size
           end
 
           super(filepath, mode, protection, options)
@@ -90,8 +90,10 @@ module Prometheus
           entry = [data.length, padded, value].pack("lA#{padded.length}d")
           _used = used
 
-          # TODO: use expand
-          return false if (_used + entry.length) > capacity
+          while (_used + entry.length) > @size do
+            self.extend(self.size)
+            @size = File.size(filepath)
+          end
 
           self[_used.._used + entry.length] = entry
 

@@ -15,7 +15,7 @@ module Prometheus
     # alignment, and then a 8 byte float which is the value.
     class MmapedDict
       MINIMUM_SIZE = 8
-      attr_reader :m, :capacity, :used, :positions
+      attr_reader :m, :used, :positions
 
       def initialize(filename)
         @mutex = Mutex.new
@@ -73,7 +73,6 @@ module Prometheus
 
       def process_file(filename)
         @m = Helper::MmapedFile.open(filename)
-        @capacity = @m.capacity
         # @m.mlock # TODO: Ensure memory is locked to RAM
 
         @m.used = 12 if @m.used.zero?
@@ -88,13 +87,7 @@ module Prometheus
 
       # Initialize a value. Lock must be held by caller.
       def init_value(key)
-        # TODO: use expand
-        until @m.add_entry(key, 0.0)
-          File.truncate(@m.filepath, @m.capacity * 2)
-
-          @m.close
-          @m = Helper::MmapedFile.open(@m.filepath)
-        end
+        @m.add_entry(key, 0.0)
 
         # Update how much space we've used.
         @used = @m.used
