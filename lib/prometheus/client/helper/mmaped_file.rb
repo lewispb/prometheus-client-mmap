@@ -77,15 +77,30 @@ module Prometheus
               padding_len = 8 - (encoded_len + 4) % 8
               value_offset = 4 + encoded_len + padding_len
 
-              yielder.yield data, encoded_len, padding_len, value_offset
+              yielder.yield data, encoded_len, value_offset
 
               pos += value_offset + 8
             end
           end
         end
 
+        def add_entry(data, value)
+          # Pad to be 8-byte aligned.
+          padded = data + (' ' * (8 - (data.length + 4) % 8))
+          entry = [data.length, padded, value].pack("lA#{padded.length}d")
+          _used = used
+
+          # TODO: use expand
+          return false if (_used + entry.length) > capacity
+
+          self[_used.._used + entry.length] = entry
+
+          self.used = _used + entry.length
+          true
+        end
+
         def close
-          self.munmap
+          munmap
         end
 
         class << self

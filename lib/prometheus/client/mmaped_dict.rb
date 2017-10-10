@@ -29,7 +29,7 @@ module Prometheus
       def self.read_all_values(f)
         m = Helper::MmapedFile.open(f)
 
-        m.entries.map do |data, encoded_len, _padding_len, value_offset|
+        m.entries.map do |data, encoded_len, value_offset|
           encoded, value = data.unpack(format('@4A%d@%dd', encoded_len, value_offset))
           [encoded, value]
         end
@@ -60,7 +60,7 @@ module Prometheus
       end
 
       def close
-        @m.munmap
+        @m.close
       rescue TypeError => e
         Prometheus::Client.logger.warn("munmap raised error #{e}")
       end
@@ -88,29 +88,23 @@ module Prometheus
 
       # Initialize a value. Lock must be held by caller.
       def init_value(key)
-        # Pad to be 8-byte aligned.
-        padded = key + (' ' * (8 - (key.length + 4) % 8))
-        value = [key.length, padded, 0.0].pack("lA#{padded.length}d")
-
-        while @used + value.length > @m.capacity
+        # TODO: use expand
+        until @m.add_entry(key, 0.0)
           File.truncate(@m.filepath, @m.capacity * 2)
 
-          @m.unmap
+          @m.close
           @m = Helper::MmapedFile.open(@m.filepath)
         end
 
-        @m[@used..@used + value.length] = value
-
         # Update how much space we've used.
-        @used += value.length
-        @m.used = @used
-        # @m[4..7] = [@used].pack('l')
+        @used = @m.used
+
         @positions[key] = @used - 8
       end
 
       # Yield (key, value, pos). No locking is performed.
       def read_all_positions
-        @m.entries.map do |data, encoded_len, _padding_len, value_offset|
+        @m.entries.map do |data, encoded_len, value_offset|
           encoded, = data.unpack(format('@4A%d', encoded_len))
           [encoded, value_offset]
         end
