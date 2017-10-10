@@ -3,8 +3,10 @@ require 'tempfile'
 
 describe Prometheus::Client::MmapedDict do
   let(:tmp_file) { Tempfile.new('mmaped_dict') }
+  let(:tmp_mmaped_file) { Prometheus::Client::Helper::MmapedFile.open(tmp_file) }
 
   after do
+    tmp_mmaped_file.close
     tmp_file.close
     tmp_file.unlink
   end
@@ -12,7 +14,7 @@ describe Prometheus::Client::MmapedDict do
   describe '#initialize' do
     describe "empty mmap'ed file" do
       it 'is initialized with correct size' do
-        dict = described_class.new(tmp_file.path)
+        dict = described_class.new(tmp_mmaped_file)
 
         tmp_file.open
         expect(tmp_file.size).to eq(dict.initial_mmap_file_size)
@@ -27,7 +29,7 @@ describe Prometheus::Client::MmapedDict do
       end
 
       it 'is initialized with the same size' do
-        described_class.new(tmp_file.path)
+        described_class.new(tmp_mmaped_file)
 
         tmp_file.open
         expect(tmp_file.size).to eq(above_minimum_size)

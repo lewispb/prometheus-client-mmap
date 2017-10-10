@@ -83,10 +83,9 @@ module Prometheus
             unless @file.nil?
               @file.close
             end
+            mmaped_file = Helper::MmapedFile.open_process_exclusive_file(@file_prefix)
 
-            filename = Helper::MmapedFile.ensure_process_exclusive_file(@file_prefix)
-
-            @@files[@file_prefix] = MmapedDict.new(filename)
+            @@files[@file_prefix] = MmapedDict.new(mmaped_file)
           end
         end
 

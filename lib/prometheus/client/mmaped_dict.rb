@@ -17,10 +17,18 @@ module Prometheus
       MINIMUM_SIZE = 8
       attr_reader :m, :used, :positions
 
-      def initialize(filename)
+      def initialize(m)
         @mutex = Mutex.new
 
-        process_file(filename)
+        @m = m
+        # @m.mlock # TODO: Ensure memory is locked to RAM
+
+        @used = @m.used
+
+        @positions = {}
+        read_all_positions.each do |key, _, pos|
+          @positions[key] = pos
+        end
       rescue StandardError => e
         raise ParsingError, "exception #{e} while processing metrics file #{path}"
       end
@@ -70,20 +78,6 @@ module Prometheus
       end
 
       private
-
-      def process_file(filename)
-        @m = Helper::MmapedFile.open(filename)
-        # @m.mlock # TODO: Ensure memory is locked to RAM
-
-        @m.used = 12 if @m.used.zero?
-
-        @used = @m.used
-
-        @positions = {}
-        read_all_positions.each do |key, _, pos|
-          @positions[key] = pos
-        end
-      end
 
       # Initialize a value. Lock must be held by caller.
       def init_value(key)

@@ -67,6 +67,8 @@ module Prometheus
         end
 
         def entries
+          return Enumerator.new {} if used.zero?
+
           Enumerator.new do |yielder|
             used_ = used # cache used to avoid unnecessary unpack operations
 
@@ -85,20 +87,21 @@ module Prometheus
         end
 
         def add_entry(data, value)
+          self.used = 12 if used.zero?
+
           # Pad to be 8-byte aligned.
           padded = data + (' ' * (8 - (data.length + 4) % 8))
           entry = [data.length, padded, value].pack("lA#{padded.length}d")
-          _used = used
+          used_ = used
 
-          while (_used + entry.length) > @size do
-            self.extend(self.size)
+          while (used_ + entry.length) > @size do
+            extend(size)
             @size = File.size(filepath)
           end
 
-          self[_used.._used + entry.length] = entry
+          self[used_..used_ + entry.length] = entry
 
-          self.used = _used + entry.length
-          true
+          self.used = used_ + entry.length
         end
 
         def close
@@ -125,7 +128,7 @@ module Prometheus
             m.close
           end
 
-          def ensure_process_exclusive_file(file_prefix)
+          def ensure_process_exclusive_file(file_prefix = 'mmaped_file')
             path = nil
             filename_number = 0
             until path && Helper::MmapedFile.lock_to_process(path)
@@ -134,6 +137,11 @@ module Prometheus
               filename_number += 1
             end
             path
+          end
+
+          def open_process_exclusive_file(file_prefix = 'mmaped_file')
+            filename = Helper::MmapedFile.ensure_process_exclusive_file(file_prefix)
+            open(filename)
           end
         end
       end
