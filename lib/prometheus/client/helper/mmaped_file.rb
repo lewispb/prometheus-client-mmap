@@ -123,6 +123,9 @@ module Prometheus
               Kernel.at_exit do
                 open(filepath).unlock
               end
+              true
+            else
+              false
             end
           ensure
             m.close
