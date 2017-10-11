@@ -3,6 +3,7 @@ require 'prometheus/client/helper/mmaped_file'
 
 describe Prometheus::Client::Helper::MmapedFile do
   let(:filename) { Dir::Tmpname.create('mmaped_file_') {} }
+
   after do
     File.delete(filename) if File.exist?(filename)
   end
@@ -75,6 +76,54 @@ describe Prometheus::Client::Helper::MmapedFile do
         it 'current process is not the lock owner' do
           expect(subject.lock_owner?).to be_falsey
         end
+      end
+    end
+  end
+
+  describe '.ensure_process_exclusive_file' do
+    let(:tmpdir) { Dir.mktmpdir('mmaped_file') }
+    let(:pid) { 'pid' }
+
+    before do
+      allow(Prometheus::Client.configuration).to receive(:multiprocess_files_dir).and_return(tmpdir)
+      allow(Prometheus::Client.configuration).to receive(:pid_provider).and_return(pid.method(:to_s))
+    end
+
+    context 'when there are no files for current pid' do
+      it 'provides first possible filename' do
+        expect(described_class.ensure_process_exclusive_file('mmaped_file'))
+          .to match(/.*mmaped_file_pid-0\.db/)
+      end
+
+      it 'provides first possible filename for two invocations' do
+        expect(described_class.ensure_process_exclusive_file('mmaped_file'))
+          .to match(/.*mmaped_file_pid-0\.db/)
+
+        expect(described_class.ensure_process_exclusive_file('mmaped_file'))
+          .to match(/.*mmaped_file_pid-0\.db/)
+      end
+    end
+
+    context 'when first possible file exists for current file ID' do
+      before do
+        allow(Process).to receive(:pid).and_return(1)
+
+        described_class.ensure_process_exclusive_file('mmaped_file')
+
+        allow(Process).to receive(:pid).and_call_original
+      end
+
+      it 'provides second possible filename' do
+        expect(described_class.ensure_process_exclusive_file('mmaped_file'))
+          .to match(/.*mmaped_file_pid-1\.db/)
+      end
+
+      it 'provides first possible filename for two invocations' do
+        expect(described_class.ensure_process_exclusive_file('mmaped_file'))
+          .to match(/.*mmaped_file_pid-1\.db/)
+
+        expect(described_class.ensure_process_exclusive_file('mmaped_file'))
+          .to match(/.*mmaped_file_pid-1\.db/)
       end
     end
   end
