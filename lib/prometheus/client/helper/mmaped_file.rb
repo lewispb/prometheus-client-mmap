@@ -5,6 +5,46 @@ module Prometheus
   module Client
     module Helper
       class MmapedFile < Mmap
+        class << self
+          def open_readonly(filepath)
+            MmapedFile.new(filepath, 'r', Mmap::MAP_PRIVATE)
+          end
+
+          def open(filepath)
+            MmapedFile.new(filepath, 'rw', Mmap::MAP_SHARED)
+          end
+
+          def lock_to_process(filepath)
+            m = open(filepath)
+            if m.lock_to_process
+              Kernel.at_exit do
+                open(filepath).unlock
+              end
+              true
+            else
+              false
+            end
+          ensure
+            m.close
+          end
+
+          def ensure_process_exclusive_file(file_prefix = 'mmaped_file')
+            path = nil
+            filename_number = 0
+            until path && Helper::MmapedFile.lock_to_process(path)
+              filename = "#{file_prefix}_#{Prometheus::Client.pid}-#{filename_number}.db"
+              path = File.join(Prometheus::Client.configuration.multiprocess_files_dir, filename)
+              filename_number += 1
+            end
+            path
+          end
+
+          def open_process_exclusive_file(file_prefix = 'mmaped_file')
+            filename = Helper::MmapedFile.ensure_process_exclusive_file(file_prefix)
+            open(filename)
+          end
+        end
+
         MINIMUM_SIZE = 8
         attr_reader :filepath, :size
 
@@ -36,7 +76,7 @@ module Prometheus
         end
 
         def locked_to_process?
-          pid > 0
+          pid > 0 && pid_alive?(pid)
         end
 
         def lock_owner?
@@ -108,43 +148,14 @@ module Prometheus
           munmap
         end
 
-        class << self
-          def open_readonly(filepath)
-            MmapedFile.new(filepath, 'r', Mmap::MAP_PRIVATE)
-          end
+        private
 
-          def open(filepath)
-            MmapedFile.new(filepath, 'rw', Mmap::MAP_SHARED)
-          end
-
-          def lock_to_process(filepath)
-            m = open(filepath)
-            if m.lock_to_process
-              Kernel.at_exit do
-                open(filepath).unlock
-              end
-              true
-            else
-              false
-            end
-          ensure
-            m.close
-          end
-
-          def ensure_process_exclusive_file(file_prefix = 'mmaped_file')
-            path = nil
-            filename_number = 0
-            until path && Helper::MmapedFile.lock_to_process(path)
-              filename = "#{file_prefix}_#{Prometheus::Client.pid}-#{filename_number}.db"
-              path = File.join(Prometheus::Client.configuration.multiprocess_files_dir, filename)
-              filename_number += 1
-            end
-            path
-          end
-
-          def open_process_exclusive_file(file_prefix = 'mmaped_file')
-            filename = Helper::MmapedFile.ensure_process_exclusive_file(file_prefix)
-            open(filename)
+        def pid_alive?(pid)
+          begin
+            Process.getpgid(pid)
+            true
+          rescue Errno::ESRCH
+            false
           end
         end
       end

@@ -61,16 +61,39 @@ describe Prometheus::Client::Helper::MmapedFile do
         end
       end
 
-      context 'locked by another process' do
+      context 'locked by another process that is alive' do
+        let(:other_pid) { Process.pid - 1 }
         before do
-          allow(Process).to receive(:pid).and_return(Process.pid - 1)
+          allow(Process).to receive(:pid).and_return(other_pid)
           subject.lock_to_process
 
           allow(Process).to receive(:pid).and_call_original
+          allow(Process).to receive(:getpgid).with(other_pid)
         end
 
         it 'lock is present' do
+          expect(subject.pid).to eq(other_pid)
           expect(subject.locked_to_process?).to be_truthy
+        end
+
+        it 'current process is not the lock owner' do
+          expect(subject.lock_owner?).to be_falsey
+        end
+      end
+
+      context 'locked by another process that no longer is alive' do
+        let(:other_pid) { Process.pid - 1 }
+        before do
+          allow(Process).to receive(:pid).and_return(other_pid)
+          subject.lock_to_process
+
+          allow(Process).to receive(:pid).and_call_original
+          allow(Process).to receive(:getpgid).with(other_pid).and_raise(Errno::ESRCH)
+        end
+
+        it 'lock is discarded' do
+          expect(subject.pid).to eq(other_pid)
+          expect(subject.locked_to_process?).to be_falsey
         end
 
         it 'current process is not the lock owner' do
@@ -105,25 +128,60 @@ describe Prometheus::Client::Helper::MmapedFile do
     end
 
     context 'when first possible file exists for current file ID' do
+      let(:other_pid) { Process.pid - 1 }
+      let(:first_mmaped_file) { described_class.ensure_process_exclusive_file('mmaped_file') }
       before do
-        allow(Process).to receive(:pid).and_return(1)
+        allow(Process).to receive(:pid).and_return(other_pid)
 
-        described_class.ensure_process_exclusive_file('mmaped_file')
+        first_mmaped_file
 
         allow(Process).to receive(:pid).and_call_original
       end
 
-      it 'provides second possible filename' do
-        expect(described_class.ensure_process_exclusive_file('mmaped_file'))
-          .to match(/.*mmaped_file_pid-1\.db/)
+      context 'other process no longer exists' do
+        before do
+          allow(Process).to receive(:getpgid).with(other_pid).and_raise(Errno::ESRCH)
+        end
+
+        it 'provides first possible filename discarding the lock' do
+          expect(described_class.open_readonly(first_mmaped_file).pid).to eq(other_pid)
+
+          expect(described_class.ensure_process_exclusive_file('mmaped_file'))
+            .to match(/.*mmaped_file_pid-0\.db/)
+
+          expect(described_class.open_readonly(first_mmaped_file).pid).to eq(Process.pid)
+        end
+
+        it 'provides first possible filename for two invocations' do
+          expect(described_class.open_readonly(first_mmaped_file).pid).to eq(other_pid)
+
+          expect(described_class.ensure_process_exclusive_file('mmaped_file'))
+            .to match(/.*mmaped_file_pid-0\.db/)
+
+          expect(described_class.ensure_process_exclusive_file('mmaped_file'))
+            .to match(/.*mmaped_file_pid-0\.db/)
+
+          expect(described_class.open_readonly(first_mmaped_file).pid).to eq(Process.pid)
+        end
       end
 
-      it 'provides first possible filename for two invocations' do
-        expect(described_class.ensure_process_exclusive_file('mmaped_file'))
-          .to match(/.*mmaped_file_pid-1\.db/)
+      context 'other process is alive' do
+        before do
+          allow(Process).to receive(:getpgid).with(other_pid)
+        end
 
-        expect(described_class.ensure_process_exclusive_file('mmaped_file'))
-          .to match(/.*mmaped_file_pid-1\.db/)
+        it 'provides second possible filename' do
+          expect(described_class.ensure_process_exclusive_file('mmaped_file'))
+            .to match(/.*mmaped_file_pid-1\.db/)
+        end
+
+        it 'provides second possible filename for two invocations' do
+          expect(described_class.ensure_process_exclusive_file('mmaped_file'))
+            .to match(/.*mmaped_file_pid-1\.db/)
+
+          expect(described_class.ensure_process_exclusive_file('mmaped_file'))
+            .to match(/.*mmaped_file_pid-1\.db/)
+        end
       end
     end
   end
