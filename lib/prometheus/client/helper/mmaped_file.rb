@@ -98,10 +98,6 @@ module Prometheus
           self.pid = 0
         end
 
-        def initial_mmap_file_size
-          Prometheus::Client.configuration.initial_mmap_file_size
-        end
-
         def entries
           return Enumerator.new {} if used.zero?
 
@@ -145,6 +141,10 @@ module Prometheus
         end
 
         private
+
+        def initial_mmap_file_size
+          Prometheus::Client.configuration.initial_mmap_file_size
+        end
 
         def pid_alive?(pid)
           begin

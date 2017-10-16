@@ -14,10 +14,9 @@ describe Prometheus::Client::MmapedDict do
   describe '#initialize' do
     describe "empty mmap'ed file" do
       it 'is initialized with correct size' do
-        dict = described_class.new(tmp_mmaped_file)
+        described_class.new(tmp_mmaped_file)
 
-        tmp_file.open
-        expect(tmp_file.size).to eq(dict.initial_mmap_file_size)
+        expect(File.size(tmp_file.path)).to eq(tmp_mmaped_file.send(:initial_mmap_file_size))
       end
     end
 

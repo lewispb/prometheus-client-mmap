@@ -73,10 +73,6 @@ module Prometheus
         Prometheus::Client.logger.warn("munmap raised error #{e}")
       end
 
-      def initial_mmap_file_size
-        Prometheus::Client.configuration.initial_mmap_file_size
-      end
-
       private
 
       # Initialize a value. Lock must be held by caller.
