@@ -29,14 +29,10 @@ module Prometheus
           end
 
           def ensure_process_exclusive_file(file_prefix = 'mmaped_file')
-            path = nil
-            filename_number = 0
-            until path && Helper::MmapedFile.lock_to_process(path)
-              filename = "#{file_prefix}_#{Prometheus::Client.pid}-#{filename_number}.db"
-              path = File.join(Prometheus::Client.configuration.multiprocess_files_dir, filename)
-              filename_number += 1
-            end
-            path
+            (0..Float::INFINITY).lazy
+              .map { |f_num| "#{file_prefix}_#{Prometheus::Client.pid}-#{f_num}.db" }
+              .map { |filename| File.join(Prometheus::Client.configuration.multiprocess_files_dir, filename) }
+              .find { |path| Helper::MmapedFile.lock_to_process(path) }
           end
 
           def open_process_exclusive_file(file_prefix = 'mmaped_file')
