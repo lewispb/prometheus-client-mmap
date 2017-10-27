@@ -26,7 +26,7 @@ module Prometheus
         @used = @m.used
 
         @positions = {}
-        read_all_positions.each do |key, _, pos|
+        read_all_positions.each do |key, pos|
           @positions[key] = pos
         end
       rescue StandardError => e
@@ -85,7 +85,7 @@ module Prometheus
         @positions[key] = @used - 8
       end
 
-      # Yield (key, value, pos). No locking is performed.
+      # Yield (key, pos). No locking is performed.
       def read_all_positions
         @m.entries.map do |data, encoded_len, value_offset|
           encoded, = data.unpack(format('@4A%d', encoded_len))
