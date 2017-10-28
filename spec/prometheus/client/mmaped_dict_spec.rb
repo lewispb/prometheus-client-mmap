@@ -36,25 +36,33 @@ describe Prometheus::Client::MmapedDict do
     end
   end
 
-  describe '#write_value' do
-    it 'writes and reads existing data' do
+  describe 'read and write values' do
+    let(:locked_file) { Prometheus::Client::Helper::MmapedFile.open_process_exclusive_file }
+    let(:data) { described_class.new(locked_file) }
+
+    before do
       Prometheus::Client.configuration.multiprocess_files_dir = Dir.tmpdir
-      locked_file = Prometheus::Client::Helper::MmapedFile.open_process_exclusive_file
-      data = described_class.new(locked_file)
 
       data.write_value('foo', 100)
       data.write_value('bar', 500)
+    end
 
+    after do
+      File.unlink(locked_file.filepath)
+    end
+
+    it '#read_all_values' do
       values = described_class.read_all_values(locked_file.filepath)
+
       expect(values.count).to eq(2)
       expect(values[0]).to eq(['foo', 100])
       expect(values[1]).to eq(['bar', 500])
+    end
 
+    it '#read_all_positions' do
       positions = described_class.new(locked_file).positions
 
       expect(positions).to eq({ 'foo' => 20, 'bar' => 36 })
-
-      File.unlink(locked_file.filepath)
     end
   end
 end
