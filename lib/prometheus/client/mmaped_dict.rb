@@ -37,7 +37,7 @@ module Prometheus
       def self.read_all_values(f)
         m = Helper::MmapedFile.open(f)
 
-        m.entries.map do |data, encoded_len, value_offset|
+        m.entries.map do |data, encoded_len, value_offset, _|
           encoded, value = data.unpack(format('@4A%d@%dd', encoded_len, value_offset))
           [encoded, value]
         end
@@ -87,9 +87,9 @@ module Prometheus
 
       # Yield (key, pos). No locking is performed.
       def read_all_positions
-        @m.entries.map do |data, encoded_len, value_offset|
+        @m.entries.map do |data, encoded_len, _, absolute_pos|
           encoded, = data.unpack(format('@4A%d', encoded_len))
-          [encoded, value_offset]
+          [encoded, absolute_pos]
         end
       end
     end

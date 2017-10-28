@@ -110,10 +110,11 @@ module Prometheus
               encoded_len, = data.unpack('l')
               padding_len = 8 - (encoded_len + 4) % 8
               value_offset = 4 + encoded_len + padding_len
+              pos += value_offset
 
-              yielder.yield data, encoded_len, value_offset
+              yielder.yield data, encoded_len, value_offset, pos
 
-              pos += value_offset + 8
+              pos += 8
             end
           end
         end
