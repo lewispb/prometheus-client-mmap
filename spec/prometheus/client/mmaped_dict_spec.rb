@@ -64,5 +64,19 @@ describe Prometheus::Client::MmapedDict do
 
       expect(positions).to eq({ 'foo' => 20, 'bar' => 36 })
     end
+
+    it '#write_value' do
+      data.write_value('new value', 500)
+      # Overwrite existing values
+      data.write_value('foo', 200)
+      data.write_value('bar', 300)
+
+      values = described_class.read_all_values(locked_file.filepath)
+
+      expect(values.count).to eq(3)
+      expect(values[0]).to eq(['foo', 200])
+      expect(values[1]).to eq(['bar', 300])
+      expect(values[2]).to eq(['new value', 500])
+    end
   end
 end
