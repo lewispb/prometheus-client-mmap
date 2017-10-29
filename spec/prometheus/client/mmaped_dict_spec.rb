@@ -79,6 +79,8 @@ describe Prometheus::Client::MmapedDict do
     end
 
     it '#write_value' do
+      # Reload dictionary
+      data = described_class.new(locked_file)
       data.write_value('new value', 500)
       # Overwrite existing values
       data.write_value('foo', 200)
