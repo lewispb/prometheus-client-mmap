@@ -3,6 +3,7 @@
 require 'bundler'
 require 'rspec/core/rake_task'
 require 'rubocop/rake_task'
+require "gem_publisher"
 
 desc 'Default: run specs'
 #task default: [:spec, :rubocop]
@@ -20,3 +21,9 @@ task test: :spec
 #RuboCop::RakeTask.new
 
 Bundler::GemHelper.install_tasks
+
+desc "Publish gem to RubyGems.org"
+task :publish_gem do |t|
+  gem = GemPublisher.publish_if_updated("yourgem.gemspec", :rubygems)
+  puts "Published #{gem}" if gem
+end

@@ -1,5 +1,5 @@
+require 'prometheus/client/helper/mmaped_file'
 require 'prometheus/client'
-require 'mmap'
 
 module Prometheus
   module Client
@@ -13,36 +13,34 @@ module Prometheus
     # There's then a number of entries, consisting of a 4 byte int which is the
     # size of the next field, a utf-8 encoded string key, padding to an 8 byte
     # alignment, and then a 8 byte float which is the value.
-    #
-    # TODO(julius): dealing with Mmap.new, truncate etc. errors?
     class MmapedDict
-      MINIMUM_SIZE = 4.freeze
-      attr_reader :m, :capacity, :used, :positions
+      MINIMUM_SIZE = 8
+      attr_reader :m, :used, :positions
 
-      def initialize(filename)
+      def initialize(m)
         @mutex = Mutex.new
-        @f = File.open(filename, 'a+b')
-        process_file
+
+        @m = m
+        # @m.mlock # TODO: Ensure memory is locked to RAM
+
+        @used = @m.used
+
+        @positions = {}
+        read_all_positions.each do |key, pos|
+          @positions[key] = pos
+        end
       rescue StandardError => e
-        raise ParsingError, "exception #{e} while processing metrics file #{@f.path}"
+        raise ParsingError, "exception #{e} while processing metrics file #{path}"
       end
 
       # Yield (key, value). No locking is performed.
       def self.read_all_values(f)
-        m = Mmap.new(f, 'rw', Mmap::MAP_SHARED)
-        used, = m[0..3].unpack('l')
-        pos = 8
-        values = []
-        while pos < used
-          data = m.slice(pos..-1)
-          encoded_len, = data.unpack('l')
-          value_offset = 4 + encoded_len + (8 - (encoded_len + 4) % 8)
+        m = Helper::MmapedFile.open(f)
 
+        m.entries.map do |data, encoded_len, value_offset, _|
           encoded, value = data.unpack(format('@4A%d@%dd', encoded_len, value_offset))
-          values << [encoded, value]
-          pos += value_offset + 8
+          [encoded, value]
         end
-        values
       ensure
         m.munmap
       end
@@ -66,75 +64,33 @@ module Prometheus
       end
 
       def path
-        @f.path unless @f.nil?
+        @m.filepath unless @m.nil?
       end
 
       def close
-        @m.munmap
+        @m.close
       rescue TypeError => e
         Prometheus::Client.logger.warn("munmap raised error #{e}")
-      ensure
-        @f.close
-      end
-
-      def initial_mmap_file_size
-        Prometheus::Client.configuration.initial_mmap_file_size
       end
 
       private
 
-      def process_file
-        @f.truncate(initial_mmap_file_size) if @f.size < MINIMUM_SIZE
-
-        @capacity = @f.size
-        @m = Mmap.new(@f.path, 'rw', Mmap::MAP_SHARED)
-        # @m.mlock # TODO: Why does this raise an error?
-
-        @positions = {}
-        @used = @m[0..3].unpack('l')[0]
-        if @used == 0
-          @used = 8
-          @m[0..3] = [@used].pack('l')
-        else
-          read_all_positions.each do |key, _, pos|
-            @positions[key] = pos
-          end
-        end
-      end
-
       # Initialize a value. Lock must be held by caller.
       def init_value(key)
-        # Pad to be 8-byte aligned.
-        padded = key + (' ' * (8 - (key.length + 4) % 8))
-        value = [key.length, padded, 0.0].pack("lA#{padded.length}d")
-        while @used + value.length > @capacity
-          @capacity *= 2
-          @f.truncate(@capacity)
-          @m.unmap
-          @m = Mmap.new(@f.path, 'rw', Mmap::MAP_SHARED)
-        end
-        @m[@used..@used + value.length] = value
+        @m.add_entry(key, 0.0)
 
         # Update how much space we've used.
-        @used += value.length
-        @m[0..3] = [@used].pack('l')
+        @used = @m.used
+
         @positions[key] = @used - 8
       end
 
-      # Yield (key, value, pos). No locking is performed.
+      # Yield (key, pos). No locking is performed.
       def read_all_positions
-        pos = 8
-        values = []
-        while pos < @used
-          data = @m.slice(pos..-1)
-          encoded_len = data.unpack('l')[0]
-          padding_len = 8 - (encoded_len + 4) % 8
-          encoded = data.unpack(format('@4A%d', encoded_len))
-          pos += 4 + encoded_len + padding_len
-          values << [encoded, pos]
-          pos += 8
+        @m.entries.map do |data, encoded_len, _, absolute_pos|
+          encoded, = data.unpack(format('@4A%d', encoded_len))
+          [encoded, absolute_pos]
         end
-        values
       end
     end
   end

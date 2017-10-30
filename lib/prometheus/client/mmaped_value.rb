@@ -81,12 +81,11 @@ module Prometheus
         @@files_lock.synchronize do
           unless @@files.has_key?(@file_prefix)
             unless @file.nil?
-              puts @file
               @file.close
             end
+            mmaped_file = Helper::MmapedFile.open_process_exclusive_file(@file_prefix)
 
-            filename = File.join(Prometheus::Client.configuration.multiprocess_files_dir, "#{@file_prefix}_#{@@pid}.db")
-            @@files[@file_prefix] = MmapedDict.new(filename)
+            @@files[@file_prefix] = MmapedDict.new(mmaped_file)
           end
         end
 
@@ -110,12 +109,15 @@ module Prometheus
         @file.write_value(key, val)
       rescue StandardError => e
         Prometheus::Client.logger.warn("writing value to #{@file.path} failed with #{e}")
+        Prometheus::Client.logger.debug(e.backtrace.join("\n"))
       end
 
       def read_value(key)
         @file.read_value(key)
       rescue StandardError => e
         Prometheus::Client.logger.warn("reading value from #{@file.path} failed with #{e}")
+        Prometheus::Client.logger.debug(e.backtrace.join("\n"))
+        0
       end
     end
   end

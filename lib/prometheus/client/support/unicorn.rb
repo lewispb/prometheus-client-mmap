@@ -4,9 +4,11 @@ module Prometheus
       module Unicorn
         def self.worker_pid_provider
           wid = worker_id
-          Process.pid if wid.nil?
-
-          "worker_id_#{wid}"
+          if wid.nil?
+            "process_id_#{Process.pid}"
+          else
+            "worker_id_#{wid}"
+          end
         end
 
         def self.worker_id
