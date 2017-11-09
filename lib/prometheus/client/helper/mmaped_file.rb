@@ -6,6 +6,7 @@ module Prometheus
     module Helper
       class MmapedFile < Mmap
         class << self
+          LOCK_FILE_MUTEX = Mutex.new
           def open_readonly(filepath)
             MmapedFile.new(filepath, 'r', Mmap::MAP_PRIVATE)
           end
@@ -15,17 +16,27 @@ module Prometheus
           end
 
           def lock_to_process(filepath)
-            m = open(filepath)
-            if m.lock_to_process
-              Kernel.at_exit do
-                open(filepath).unlock
+            LOCK_FILE_MUTEX.synchronize do
+              @file_locks ||= {}
+              return true if @file_locks[filepath]
+
+              file = File.open(filepath, 'w+')
+              if file.flock(File::LOCK_NB | File::LOCK_EX)
+                @file_locks[filepath] = file
+                return true
+              else
+                return false
               end
-              true
-            else
-              false
             end
-          ensure
-            m.close
+          end
+
+          def unlock_all
+            LOCK_FILE_MUTEX.synchronize do
+              @file_locks.values.each do |file|
+                file.flock(File::LOCK_UN)
+                file.close
+              end
+            end
           end
 
           def ensure_process_exclusive_file(file_prefix = 'mmaped_file')
@@ -38,6 +49,31 @@ module Prometheus
           def open_process_exclusive_file(file_prefix = 'mmaped_file')
             filename = Helper::MmapedFile.ensure_process_exclusive_file(file_prefix)
             open(filename)
+          end
+
+          def used(data)
+            data[4..7].unpack('l')[0]
+          end
+
+          def entries(data)
+            return Enumerator.new {} if used(data).zero?
+
+            Enumerator.new do |yielder|
+              used_ = used(data) # cache used to avoid unnecessary unpack operations
+
+              pos = 12 # pid + used + padding offset
+              while pos < used_
+                data = data.slice(pos..-1)
+                encoded_len, = data.unpack('l')
+                padding_len = 8 - (encoded_len + 4) % 8
+                value_offset = 4 + encoded_len + padding_len
+                pos += value_offset
+
+                yielder.yield data, encoded_len, value_offset, pos
+
+                pos += 8
+              end
+            end
           end
         end
 
@@ -64,7 +100,7 @@ module Prometheus
         end
 
         def used
-          self[4..7].unpack('l')[0]
+          self.class.used(self)
         end
 
         def used=(value)
@@ -99,24 +135,7 @@ module Prometheus
         end
 
         def entries
-          return Enumerator.new {} if used.zero?
-
-          Enumerator.new do |yielder|
-            used_ = used # cache used to avoid unnecessary unpack operations
-
-            pos = 12 # pid + used + padding offset
-            while pos < used_
-              data = slice(pos..-1)
-              encoded_len, = data.unpack('l')
-              padding_len = 8 - (encoded_len + 4) % 8
-              value_offset = 4 + encoded_len + padding_len
-              pos += value_offset
-
-              yielder.yield data, encoded_len, value_offset, pos
-
-              pos += 8
-            end
-          end
+          MmapedFile.entries(self)
         end
 
         def add_entry(data, value)
