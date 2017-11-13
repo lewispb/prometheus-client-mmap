@@ -1,32 +1,6 @@
 require 'prometheus/client/helper/mmaped_file'
+require 'prometheus/client/helper/plain_file'
 require 'prometheus/client'
-
-class String
-  def used
-    self[4..7].unpack('l')[0]
-  end
-
-  def entries
-    return Enumerator.new {} if used.zero?
-
-    Enumerator.new do |yielder|
-      used_ = used # cache used to avoid unnecessary unpack operations
-
-      pos = 12 # pid + used + padding offset
-      while pos < used_
-        data = slice(pos..-1)
-        encoded_len, = data.unpack('l')
-        padding_len = 8 - (encoded_len + 4) % 8
-        value_offset = 4 + encoded_len + padding_len
-        pos += value_offset
-
-        yielder.yield data, encoded_len, value_offset, pos
-
-        pos += 8
-      end
-    end
-  end
-end
 
 module Prometheus
   module Client
@@ -44,6 +18,13 @@ module Prometheus
       MINIMUM_SIZE = 8
       attr_reader :m, :used, :positions
 
+      def self.read_all_values(f)
+        Helper::PlainFile.new(f).entries.map do |data, encoded_len, value_offset, _|
+          encoded, value = data.unpack(format('@4A%d@%dd', encoded_len, value_offset))
+          [encoded, value]
+        end
+      end
+
       def initialize(m)
         @mutex = Mutex.new
 
@@ -58,18 +39,6 @@ module Prometheus
         end
       rescue StandardError => e
         raise ParsingError, "exception #{e} while processing metrics file #{path}"
-      end
-
-      # Yield (key, value). No locking is performed.
-      def self.read_all_values(f)
-        m = File.read(f, mode: "rb")
-
-        m.entries.map do |data, encoded_len, value_offset, _|
-          encoded, value = data.unpack(format('@4A%d@%dd', encoded_len, value_offset))
-          [encoded, value]
-        end
-      ensure
-        # m.munmap
       end
 
       def read_value(key)

@@ -1,10 +1,12 @@
-require 'prometheus/client'
+require 'prometheus/client/helper/entry_parser'
 require 'mmap'
 
 module Prometheus
   module Client
     module Helper
       class MmapedFile < Mmap
+        include EntryParser
+
         class << self
           LOCK_FILE_MUTEX = Mutex.new
           def open_readonly(filepath)
@@ -61,31 +63,6 @@ module Prometheus
             filename = Helper::MmapedFile.ensure_exclusive_file(file_prefix)
             open(filename)
           end
-
-          def used(data)
-            data[4..7].unpack('l')[0]
-          end
-
-          def entries(data)
-            return Enumerator.new {} if used(data).zero?
-
-            Enumerator.new do |yielder|
-              used_ = used(data) # cache used to avoid unnecessary unpack operations
-
-              pos = 12 # pid + used + padding offset
-              while pos < used_
-                data = data.slice(pos..-1)
-                encoded_len, = data.unpack('l')
-                padding_len = 8 - (encoded_len + 4) % 8
-                value_offset = 4 + encoded_len + padding_len
-                pos += value_offset
-
-                yielder.yield data, encoded_len, value_offset, pos
-
-                pos += 8
-              end
-            end
-          end
         end
 
         MINIMUM_SIZE = 8
@@ -108,10 +85,6 @@ module Prometheus
 
         def pid=(value)
           self[0..3] = [value].pack('l')
-        end
-
-        def used
-          self[4..7].unpack('l')[0]
         end
 
         def used=(value)
@@ -143,27 +116,6 @@ module Prometheus
           return unless lock_owner?
 
           self.pid = 0
-        end
-
-        def entries
-          return Enumerator.new {} if used.zero?
-
-          Enumerator.new do |yielder|
-            used_ = used # cache used to avoid unnecessary unpack operations
-
-            pos = 12 # pid + used + padding offset
-            while pos < used_
-              data = slice(pos..-1)
-              encoded_len, = data.unpack('l')
-              padding_len = 8 - (encoded_len + 4) % 8
-              value_offset = 4 + encoded_len + padding_len
-              pos += value_offset
-
-              yielder.yield data, encoded_len, value_offset, pos
-
-              pos += 8
-            end
-          end
         end
 
         def add_entry(data, value)
