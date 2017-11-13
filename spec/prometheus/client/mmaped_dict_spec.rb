@@ -54,7 +54,7 @@ describe Prometheus::Client::MmapedDict do
 
     after do
       mmaped_file.close
-      Prometheus::Client::Helper::MmapedFile.unlock(locked_file)
+      Prometheus::Client::Helper::FileLocker.unlock(locked_file)
       File.unlink(locked_file)
     end
 

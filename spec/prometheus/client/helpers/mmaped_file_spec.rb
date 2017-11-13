@@ -8,14 +8,6 @@ describe Prometheus::Client::Helper::MmapedFile do
     File.delete(filename) if File.exist?(filename)
   end
 
-  describe '.open_readonly' do
-    it 'initialize PRIVATE mmaped file read only' do
-      expect(described_class).to receive(:new).with(filename, 'r', Mmap::MAP_PRIVATE).and_call_original
-
-      expect(described_class.open_readonly(filename)).to be_instance_of(described_class)
-    end
-  end
-
   describe '.open' do
     it 'initialize PRIVATE mmaped file read only' do
       expect(described_class).to receive(:new).with(filename, 'rw', Mmap::MAP_SHARED).and_call_original
@@ -46,74 +38,6 @@ describe Prometheus::Client::Helper::MmapedFile do
 
       it 'creates a file with increased minimum initial size' do
         expect(File.size(subject.filepath)).to eq(initial_mmap_file_size)
-      end
-    end
-
-    describe '#locked_to_process?' do
-      it 'not locked' do
-        expect(subject.locked_to_process?).to be_falsey
-      end
-
-      context 'locked in current process' do
-        before do
-          subject.lock_to_process
-        end
-
-        it 'lock is present' do
-          expect(subject.locked_to_process?).to be_truthy
-        end
-
-        it 'current process is the lock owner' do
-          expect(subject.lock_owner?).to be_truthy
-        end
-
-        it 'file unlocked is no longer locked' do
-          expect(subject.locked_to_process?).to be_truthy
-
-          subject.unlock
-
-          expect(subject.locked_to_process?).to be_falsey
-        end
-      end
-
-      context 'locked by another process that is alive' do
-        let(:other_pid) { Process.pid - 1 }
-        before do
-          allow(Process).to receive(:pid).and_return(other_pid)
-          subject.lock_to_process
-
-          allow(Process).to receive(:pid).and_call_original
-          allow(Process).to receive(:getpgid).with(other_pid)
-        end
-
-        it 'lock is present' do
-          expect(subject.pid).to eq(other_pid)
-          expect(subject.locked_to_process?).to be_truthy
-        end
-
-        it 'current process is not the lock owner' do
-          expect(subject.lock_owner?).to be_falsey
-        end
-      end
-
-      context 'locked by another process that no longer is alive' do
-        let(:other_pid) { Process.pid - 1 }
-        before do
-          allow(Process).to receive(:pid).and_return(other_pid)
-          subject.lock_to_process
-
-          allow(Process).to receive(:pid).and_call_original
-          allow(Process).to receive(:getpgid).with(other_pid).and_raise(Errno::ESRCH)
-        end
-
-        it 'lock is discarded' do
-          expect(subject.pid).to eq(other_pid)
-          expect(subject.locked_to_process?).to be_falsey
-        end
-
-        it 'current process is not the lock owner' do
-          expect(subject.lock_owner?).to be_falsey
-        end
       end
     end
   end
@@ -150,7 +74,7 @@ describe Prometheus::Client::Helper::MmapedFile do
 
       context 'first file is unlocked' do
         before do
-          described_class.unlock(first_mmaped_file)
+          Prometheus::Client::Helper::FileLocker.unlock(first_mmaped_file)
         end
 
         it 'provides first possible filename discarding the lock' do

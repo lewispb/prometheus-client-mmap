@@ -1,4 +1,5 @@
 require 'prometheus/client/helper/entry_parser'
+require 'prometheus/client/helper/file_locker'
 require 'mmap'
 
 module Prometheus
@@ -8,55 +9,15 @@ module Prometheus
         include EntryParser
 
         class << self
-          LOCK_FILE_MUTEX = Mutex.new
-          def open_readonly(filepath)
-            MmapedFile.new(filepath, 'r', Mmap::MAP_PRIVATE)
-          end
-
           def open(filepath)
             MmapedFile.new(filepath, 'rw', Mmap::MAP_SHARED)
-          end
-
-          def lock_to_process(filepath)
-            LOCK_FILE_MUTEX.synchronize do
-              @file_locks ||= {}
-              return false if @file_locks[filepath]
-
-              file = File.open(filepath, 'w+')
-              if file.flock(File::LOCK_NB | File::LOCK_EX)
-                @file_locks[filepath] = file
-                return true
-              else
-                return false
-              end
-            end
-          end
-
-          def unlock(filepath)
-            LOCK_FILE_MUTEX.synchronize do
-              @file_locks ||= {}
-              return false unless @file_locks[filepath]
-
-              @file_locks.delete(filepath).flock(File::LOCK_UN)
-            end
-          end
-
-          def unlock_all
-            LOCK_FILE_MUTEX.synchronize do
-              @file_locks ||= {}
-              @file_locks.values.each do |file|
-                file.flock(File::LOCK_UN)
-              end
-
-              @file_locks = {}
-            end
           end
 
           def ensure_exclusive_file(file_prefix = 'mmaped_file')
             (0..Float::INFINITY).lazy
               .map { |f_num| "#{file_prefix}_#{Prometheus::Client.pid}-#{f_num}.db" }
               .map { |filename| File.join(Prometheus::Client.configuration.multiprocess_files_dir, filename) }
-              .find { |path| Helper::MmapedFile.lock_to_process(path) }
+              .find { |path| Helper::FileLocker.lock_to_process(path) }
           end
 
           def open_exclusive_file(file_prefix = 'mmaped_file')
@@ -79,43 +40,8 @@ module Prometheus
           super(filepath, mode, protection, options)
         end
 
-        def pid
-          self[0..3].unpack('l')[0]
-        end
-
-        def pid=(value)
-          self[0..3] = [value].pack('l')
-        end
-
         def used=(value)
           self[4..7] = [value].pack('l')
-        end
-
-        def locked_to_process?
-          pid > 0 && pid_alive?(pid)
-        end
-
-        def lock_owner?
-          pid == Process.pid
-        end
-
-        def lock_to_process
-          return true if lock_owner?
-
-          if locked_to_process?
-            false
-          else
-            self.pid = Process.pid
-
-            # check if PID was correctly written
-            lock_owner?
-          end
-        end
-
-        def unlock
-          return unless lock_owner?
-
-          self.pid = 0
         end
 
         def add_entry(data, value)
@@ -144,15 +70,6 @@ module Prometheus
 
         def initial_mmap_file_size
           Prometheus::Client.configuration.initial_mmap_file_size
-        end
-
-        def pid_alive?(pid)
-          begin
-            Process.getpgid(pid)
-            true
-          rescue Errno::ESRCH
-            false
-          end
         end
       end
     end
