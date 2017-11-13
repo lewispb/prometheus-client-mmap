@@ -95,6 +95,7 @@ module Prometheus
       end
 
       def close
+        @m.sync
         @m.close
       rescue TypeError => e
         Prometheus::Client.logger.warn("munmap raised error #{e}")

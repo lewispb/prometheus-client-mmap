@@ -57,7 +57,7 @@ module Prometheus
               .find { |path| Helper::MmapedFile.lock_to_process(path) }
           end
 
-          def open_process_exclusive_file(file_prefix = 'mmaped_file')
+          def open_exclusive_file(file_prefix = 'mmaped_file')
             filename = Helper::MmapedFile.ensure_exclusive_file(file_prefix)
             open(filename)
           end
@@ -111,7 +111,7 @@ module Prometheus
         end
 
         def used
-          self.class.used(self)
+          self[4..7].unpack('l')[0]
         end
 
         def used=(value)
@@ -146,7 +146,24 @@ module Prometheus
         end
 
         def entries
-          MmapedFile.entries(self)
+          return Enumerator.new {} if used.zero?
+
+          Enumerator.new do |yielder|
+            used_ = used # cache used to avoid unnecessary unpack operations
+
+            pos = 12 # pid + used + padding offset
+            while pos < used_
+              data = slice(pos..-1)
+              encoded_len, = data.unpack('l')
+              padding_len = 8 - (encoded_len + 4) % 8
+              value_offset = 4 + encoded_len + padding_len
+              pos += value_offset
+
+              yielder.yield data, encoded_len, value_offset, pos
+
+              pos += 8
+            end
+          end
         end
 
         def add_entry(data, value)

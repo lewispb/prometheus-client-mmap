@@ -37,30 +37,40 @@ describe Prometheus::Client::MmapedDict do
   end
 
   describe 'read and write values' do
-    let(:locked_file) { Prometheus::Client::Helper::MmapedFile.open_process_exclusive_file }
-    let(:data) { described_class.new(locked_file) }
+    let(:locked_file) { Prometheus::Client::Helper::MmapedFile.ensure_exclusive_file }
+    let(:mmaped_file) { Prometheus::Client::Helper::MmapedFile.open(locked_file) }
 
     before do
       Prometheus::Client.configuration.multiprocess_files_dir = Dir.tmpdir
 
+      data = described_class.new(Prometheus::Client::Helper::MmapedFile.open(locked_file))
       data.write_value('foo', 100)
       data.write_value('bar', 500)
+
+      data.close
+      # expect(locked_file).to eq(1)
+      # Process.exit
     end
 
     after do
-      File.unlink(locked_file.filepath)
+      mmaped_file.close
+      Prometheus::Client::Helper::MmapedFile.unlock(locked_file)
+      File.unlink(locked_file)
     end
 
     it '#read_all_values' do
-      values = described_class.read_all_values(locked_file.filepath)
+      values = described_class.read_all_values(locked_file)
 
       expect(values.count).to eq(2)
       expect(values[0]).to eq(['foo', 100])
       expect(values[1]).to eq(['bar', 500])
+
     end
 
     it '#read_all_positions' do
-      positions = described_class.new(locked_file).positions
+      data = described_class.new(Prometheus::Client::Helper::MmapedFile.open(locked_file))
+
+      positions = data.positions
 
       # Generated via https://github.com/luismartingarcia/protocol:
       # protocol "PID:4,Used:4,Pad:4,K1 Size:4,K1 Name:4,K1 Value:8,K2 Size:4,K2 Name:4,K2 Value:8"
@@ -80,15 +90,16 @@ describe Prometheus::Client::MmapedDict do
 
     it '#write_value' do
       # Reload dictionary
-      data = described_class.new(locked_file)
+      data = described_class.new(mmaped_file)
       data.write_value('new value', 500)
       # Overwrite existing values
       data.write_value('foo', 200)
       data.write_value('bar', 300)
 
-      values = described_class.read_all_values(locked_file.filepath)
+      values = described_class.read_all_values(locked_file)
 
       expect(values.count).to eq(3)
+
       expect(values[0]).to eq(['foo', 200])
       expect(values[1]).to eq(['bar', 300])
       expect(values[2]).to eq(['new value', 500])
