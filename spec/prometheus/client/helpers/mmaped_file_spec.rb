@@ -118,7 +118,7 @@ describe Prometheus::Client::Helper::MmapedFile do
     end
   end
 
-  describe '.ensure_process_exclusive_file' do
+  describe '.ensure_exclusive_file' do
     let(:tmpdir) { Dir.mktmpdir('mmaped_file') }
     let(:pid) { 'pid' }
 
@@ -127,75 +127,58 @@ describe Prometheus::Client::Helper::MmapedFile do
       allow(Prometheus::Client.configuration).to receive(:pid_provider).and_return(pid.method(:to_s))
     end
 
-    context 'when there are no files for current pid' do
+    context 'when no files are already locked' do
       it 'provides first possible filename' do
-        expect(described_class.ensure_process_exclusive_file('mmaped_file'))
+        expect(described_class.ensure_exclusive_file('mmaped_file'))
           .to match(/.*mmaped_file_pid-0\.db/)
       end
 
-      it 'provides first possible filename for two invocations' do
-        expect(described_class.ensure_process_exclusive_file('mmaped_file'))
+      it 'provides first and second possible filenames for two invocations' do
+        expect(described_class.ensure_exclusive_file('mmaped_file'))
           .to match(/.*mmaped_file_pid-0\.db/)
 
-        expect(described_class.ensure_process_exclusive_file('mmaped_file'))
-          .to match(/.*mmaped_file_pid-0\.db/)
+        expect(described_class.ensure_exclusive_file('mmaped_file'))
+          .to match(/.*mmaped_file_pid-1\.db/)
       end
     end
 
     context 'when first possible file exists for current file ID' do
-      let(:other_pid) { Process.pid - 1 }
-      let(:first_mmaped_file) { described_class.ensure_process_exclusive_file('mmaped_file') }
+      let(:first_mmaped_file) { described_class.ensure_exclusive_file('mmaped_file') }
       before do
-        allow(Process).to receive(:pid).and_return(other_pid)
-
         first_mmaped_file
-
-        allow(Process).to receive(:pid).and_call_original
       end
 
-      context 'other process no longer exists' do
+      context 'first file is unlocked' do
         before do
-          allow(Process).to receive(:getpgid).with(other_pid).and_raise(Errno::ESRCH)
+          described_class.unlock(first_mmaped_file)
         end
 
         it 'provides first possible filename discarding the lock' do
-          expect(described_class.open_readonly(first_mmaped_file).pid).to eq(other_pid)
-
-          expect(described_class.ensure_process_exclusive_file('mmaped_file'))
+          expect(described_class.ensure_exclusive_file('mmaped_file'))
             .to match(/.*mmaped_file_pid-0\.db/)
-
-          expect(described_class.open_readonly(first_mmaped_file).pid).to eq(Process.pid)
         end
 
-        it 'provides first possible filename for two invocations' do
-          expect(described_class.open_readonly(first_mmaped_file).pid).to eq(other_pid)
-
-          expect(described_class.ensure_process_exclusive_file('mmaped_file'))
+        it 'provides second possible filename for second invocation' do
+          expect(described_class.ensure_exclusive_file('mmaped_file'))
             .to match(/.*mmaped_file_pid-0\.db/)
 
-          expect(described_class.ensure_process_exclusive_file('mmaped_file'))
-            .to match(/.*mmaped_file_pid-0\.db/)
-
-          expect(described_class.open_readonly(first_mmaped_file).pid).to eq(Process.pid)
+          expect(described_class.ensure_exclusive_file('mmaped_file'))
+            .to match(/.*mmaped_file_pid-1\.db/)
         end
       end
 
-      context 'other process is alive' do
-        before do
-          allow(Process).to receive(:getpgid).with(other_pid)
-        end
-
+      context 'first file is not unlocked' do
         it 'provides second possible filename' do
-          expect(described_class.ensure_process_exclusive_file('mmaped_file'))
+          expect(described_class.ensure_exclusive_file('mmaped_file'))
             .to match(/.*mmaped_file_pid-1\.db/)
         end
 
-        it 'provides second possible filename for two invocations' do
-          expect(described_class.ensure_process_exclusive_file('mmaped_file'))
+        it 'provides second and third possible filename for two invocations' do
+          expect(described_class.ensure_exclusive_file('mmaped_file'))
             .to match(/.*mmaped_file_pid-1\.db/)
 
-          expect(described_class.ensure_process_exclusive_file('mmaped_file'))
-            .to match(/.*mmaped_file_pid-1\.db/)
+          expect(described_class.ensure_exclusive_file('mmaped_file'))
+            .to match(/.*mmaped_file_pid-2\.db/)
         end
       end
     end

@@ -18,7 +18,7 @@ module Prometheus
           def lock_to_process(filepath)
             LOCK_FILE_MUTEX.synchronize do
               @file_locks ||= {}
-              return true if @file_locks[filepath]
+              return false if @file_locks[filepath]
 
               file = File.open(filepath, 'w+')
               if file.flock(File::LOCK_NB | File::LOCK_EX)
@@ -30,16 +30,27 @@ module Prometheus
             end
           end
 
-          def unlock_all
+          def unlock(filepath)
             LOCK_FILE_MUTEX.synchronize do
-              @file_locks.values.each do |file|
-                file.flock(File::LOCK_UN)
-                file.close
-              end
+              @file_locks ||= {}
+              return false unless @file_locks[filepath]
+
+              @file_locks.delete(filepath).flock(File::LOCK_UN)
             end
           end
 
-          def ensure_process_exclusive_file(file_prefix = 'mmaped_file')
+          def unlock_all
+            LOCK_FILE_MUTEX.synchronize do
+              @file_locks ||= {}
+              @file_locks.values.each do |file|
+                file.flock(File::LOCK_UN)
+              end
+
+              @file_locks = {}
+            end
+          end
+
+          def ensure_exclusive_file(file_prefix = 'mmaped_file')
             (0..Float::INFINITY).lazy
               .map { |f_num| "#{file_prefix}_#{Prometheus::Client.pid}-#{f_num}.db" }
               .map { |filename| File.join(Prometheus::Client.configuration.multiprocess_files_dir, filename) }
@@ -47,7 +58,7 @@ module Prometheus
           end
 
           def open_process_exclusive_file(file_prefix = 'mmaped_file')
-            filename = Helper::MmapedFile.ensure_process_exclusive_file(file_prefix)
+            filename = Helper::MmapedFile.ensure_exclusive_file(file_prefix)
             open(filename)
           end
 
