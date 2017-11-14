@@ -2,17 +2,24 @@ module Prometheus
   module Client
     module Helper
       module EntryParser
+        MINIMUM_SIZE = 8
+        START_POSITION = 8
+
         def used
-          slice(4..7).unpack('l')[0]
+          slice(0..3).unpack('l')[0]
+        end
+
+        def empty?
+          size < MINIMUM_SIZE || used.zero?
         end
 
         def entries
-          return Enumerator.new {} if used.zero?
+          return Enumerator.new {} if empty?
 
           Enumerator.new do |yielder|
             used_ = used # cache used to avoid unnecessary unpack operations
 
-            pos = 12 # pid + used + padding offset
+            pos = START_POSITION # pid + used + padding offset
             while pos < used_
               data = slice(pos..-1)
               encoded_len, = data.unpack('l')

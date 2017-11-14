@@ -13,6 +13,10 @@ module Prometheus
         def slice(*args)
           @data.slice(*args)
         end
+
+        def size
+          @data.length
+        end
       end
     end
   end

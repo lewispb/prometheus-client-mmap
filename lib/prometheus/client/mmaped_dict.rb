@@ -15,7 +15,6 @@ module Prometheus
     # size of the next field, a utf-8 encoded string key, padding to an 8 byte
     # alignment, and then a 8 byte float which is the value.
     class MmapedDict
-      MINIMUM_SIZE = 8
       attr_reader :m, :used, :positions
 
       def self.read_all_values(f)

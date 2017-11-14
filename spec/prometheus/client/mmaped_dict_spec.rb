@@ -21,7 +21,7 @@ describe Prometheus::Client::MmapedDict do
     end
 
     describe "mmap'ed file that is above minimum size" do
-      let(:above_minimum_size) { described_class::MINIMUM_SIZE + 1 }
+      let(:above_minimum_size) { Prometheus::Client::Helper::EntryParser::MINIMUM_SIZE + 1 }
 
       before do
         tmp_file.truncate(above_minimum_size)

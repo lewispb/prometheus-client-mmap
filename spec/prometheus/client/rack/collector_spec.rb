@@ -7,7 +7,7 @@ describe Prometheus::Client::Rack::Collector do
   include Rack::Test::Methods
 
   before do
-    allow(Prometheus::Client.configuration).to receive(:multiprocess_files_dir).and_return(nil)
+    allow(Prometheus::Client.configuration).to receive(:value_class).and_return(Prometheus::Client::SimpleValue)
   end
 
   let(:registry) do

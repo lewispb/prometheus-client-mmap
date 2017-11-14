@@ -10,7 +10,7 @@ module Prometheus
               @file_locks ||= {}
               return false if @file_locks[filepath]
 
-              file = File.open(filepath, 'w+')
+              file = File.open(filepath, 'ab')
               if file.flock(File::LOCK_NB | File::LOCK_EX)
                 @file_locks[filepath] = file
                 return true

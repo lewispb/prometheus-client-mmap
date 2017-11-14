@@ -6,6 +6,10 @@ require 'examples/metric_example'
 describe Prometheus::Client::Gauge do
   let(:gauge) { Prometheus::Client::Gauge.new(:foo, 'foo description', test: nil) }
 
+  before do
+    allow(Prometheus::Client.configuration).to receive(:value_class).and_return(Prometheus::Client::SimpleValue)
+  end
+
   it_behaves_like Prometheus::Client::Metric do
     let(:type) { Float }
   end
