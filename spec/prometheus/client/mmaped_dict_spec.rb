@@ -48,8 +48,6 @@ describe Prometheus::Client::MmapedDict do
       data.write_value('bar', 500)
 
       data.close
-      # expect(locked_file).to eq(1)
-      # Process.exit
     end
 
     after do
@@ -64,7 +62,6 @@ describe Prometheus::Client::MmapedDict do
       expect(values.count).to eq(2)
       expect(values[0]).to eq(['foo', 100])
       expect(values[1]).to eq(['bar', 500])
-
     end
 
     it '#read_all_positions' do
@@ -85,7 +82,7 @@ describe Prometheus::Client::MmapedDict do
       #
       # Note that the padding to an 8-byte alignment doesn't really happen
       # because the implementation doesn't take into account the starting bit.
-      expect(positions).to eq({ 'foo' => 20, 'bar' => 36 })
+      expect(positions).to eq({ 'foo' => 16, 'bar' => 32 })
     end
 
     it '#write_value' do

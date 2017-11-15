@@ -24,7 +24,7 @@ module Prometheus
           self[0..3] = [value].pack('l')
         end
 
-        def add_entry(data, value)
+        def try_add_entry(data, value)
           self.used = START_POSITION if used.zero?
 
           # Pad to be 8-byte aligned.
@@ -32,14 +32,12 @@ module Prometheus
           entry = [data.length, padded, value].pack("lA#{padded.length}d")
           used_ = used
 
-          while (used_ + entry.length) > @size do
-            extend(size)
-            @size = File.size(filepath)
-          end
+          return false if (used_ + entry.length) > @size
 
           self[used_..used_ + entry.length] = entry
-
           self.used = used_ + entry.length
+
+          true
         end
 
         def close

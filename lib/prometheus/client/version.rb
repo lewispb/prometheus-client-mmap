@@ -1,5 +1,5 @@
 module Prometheus
   module Client
-    VERSION = '0.7.0.beta21'
+    VERSION = '0.7.0.beta22'
   end
 end

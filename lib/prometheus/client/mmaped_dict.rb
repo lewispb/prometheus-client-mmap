@@ -59,7 +59,7 @@ module Prometheus
       end
 
       def path
-        @m.filepath unless @m.nil?
+        @m.filepath if @m
       end
 
       def close
@@ -73,7 +73,14 @@ module Prometheus
 
       # Initialize a value. Lock must be held by caller.
       def init_value(key)
-        @m.add_entry(key, 0.0)
+        until @m.try_add_entry(key, 0.0) do
+          filepath = @m.filepath
+          size = @m.size
+          @m.close
+
+          File.truncate(filepath, size * 2)
+          @m = Helper::MmapedFile.open(filepath)
+        end
 
         # Update how much space we've used.
         @used = @m.used
