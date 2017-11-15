@@ -43,19 +43,19 @@ module Prometheus
       def read_value(key)
         @mutex.synchronize do
           init_value(key) unless @positions.key?(key)
+
+          pos = @positions[key]
+          @m[pos..pos + 7].unpack('d')[0]
         end
-        pos = @positions[key]
-        # We assume that reading from an 8 byte aligned value is atomic.
-        @m[pos..pos + 7].unpack('d')[0]
       end
 
       def write_value(key, value)
         @mutex.synchronize do
           init_value(key) unless @positions.key?(key)
+
+          pos = @positions[key]
+          @m[pos..pos + 7] = [value].pack('d')
         end
-        pos = @positions[key]
-        # We assume that writing to an 8 byte aligned value is atomic.
-        @m[pos..pos + 7] = [value].pack('d')
       end
 
       def path

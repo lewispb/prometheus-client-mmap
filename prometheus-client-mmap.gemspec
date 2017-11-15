@@ -16,5 +16,5 @@ Gem::Specification.new do |s|
   s.require_paths     = ['lib']
 
   s.add_runtime_dependency 'mmap2', '~> 2.2', '>= 2.2.7'
-  s.add_development_dependency "gem_publisher", "~> 1.1.1"
+  s.add_development_dependency 'gem_publisher', '~> 1.1.1'
 end
