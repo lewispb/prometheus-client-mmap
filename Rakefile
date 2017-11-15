@@ -27,3 +27,7 @@ task :publish_gem do |t|
   gem = GemPublisher.publish_if_updated("yourgem.gemspec", :rubygems)
   puts "Published #{gem}" if gem
 end
+
+task :console do
+  exec "irb -r prometheus -I ./lib"
+end
