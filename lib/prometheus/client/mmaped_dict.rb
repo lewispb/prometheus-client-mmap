@@ -30,8 +30,6 @@ module Prometheus
         @m = m
         # @m.mlock # TODO: Ensure memory is locked to RAM
 
-        @used = @m.used
-
         @positions = {}
         read_all_positions.each do |key, pos|
           @positions[key] = pos
@@ -66,11 +64,16 @@ module Prometheus
 
       private
 
+      def ok(key)
+        @m.add_entry(@positions, key, 0.0)
+      rescue RuntimeError => e
+        raise e if e.message.match /.*ugh.*/
+        nil
+      end
+
       def init_value(key)
         @mutex.synchronize do
-          return if @positions.key?(key)
-
-          until @m.try_add_entry(key, 0.0) do
+          until ok(key)
             filepath = @m.filepath
             size = @m.size
             @m.close
@@ -79,11 +82,26 @@ module Prometheus
             @m = Helper::MmapedFile.open(filepath)
           end
 
-          # Update how much space we've used.
-          @used = @m.used
 
-          @positions[key] = @used - 8
         end
+        # @m.add_entry(@positions, key, 0.0)
+        # @mutex.synchronize do
+        #   return if @positions.key?(key)
+        #
+        #   until @m.try_add_entry(key, 0.0) do
+        #     filepath = @m.filepath
+        #     size = @m.size
+        #     @m.close
+        #
+        #     File.truncate(filepath, size * 2)
+        #     @m = Helper::MmapedFile.open(filepath)
+        #   end
+        #
+        #   # Update how much space we've used.
+        #   @used = @m.used
+        #
+        #   @positions[key] = @used - 8
+        # end
       end
 
       # Yield (key, pos). No locking is performed.
