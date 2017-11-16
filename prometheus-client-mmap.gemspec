@@ -13,7 +13,7 @@ Gem::Specification.new do |s|
   s.homepage          = 'https://gitlab.com/gitlab-org/prometheus-client-mmap'
   s.license           = 'Apache 2.0'
 
-  s.files             = %w(README.md) + Dir.glob('{lib/**/*}')
+  s.files             = %w(README.md) + Dir.glob('{lib/**/*}') + Dir.glob('{ext/**/*}')
   s.require_paths     = ['lib']
   s.extensions        = FileList['ext/**/extconf.rb']
 
