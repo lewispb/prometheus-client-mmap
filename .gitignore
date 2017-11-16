@@ -1,5 +1,6 @@
 coverage/
 Gemfile.lock
 pkg/
-tmp/*.db
 prometheus-client-mmap*.gem
+tmp/
+lib/fast_mmaped_file.bundle

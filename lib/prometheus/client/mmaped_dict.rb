@@ -41,21 +41,16 @@ module Prometheus
       end
 
       def read_value(key)
-        @mutex.synchronize do
-          init_value(key) unless @positions.key?(key)
+        init_value(key) unless @positions.key?(key)
 
-          pos = @positions[key]
-          @m[pos..pos + 7].unpack('d')[0]
-        end
+        @m.get_double(@positions[key])
       end
 
       def write_value(key, value)
-        @mutex.synchronize do
-          init_value(key) unless @positions.key?(key)
+        init_value(key) unless @positions.key?(key)
 
-          pos = @positions[key]
-          @m[pos..pos + 7] = [value].pack('d')
-        end
+        pos = @positions[key]
+        @m[pos..pos + 7] = [value].pack('d')
       end
 
       def path
@@ -71,21 +66,24 @@ module Prometheus
 
       private
 
-      # Initialize a value. Lock must be held by caller.
       def init_value(key)
-        until @m.try_add_entry(key, 0.0) do
-          filepath = @m.filepath
-          size = @m.size
-          @m.close
+        @mutex.synchronize do
+          return if @positions.key?(key)
 
-          File.truncate(filepath, size * 2)
-          @m = Helper::MmapedFile.open(filepath)
+          until @m.try_add_entry(key, 0.0) do
+            filepath = @m.filepath
+            size = @m.size
+            @m.close
+
+            File.truncate(filepath, size * 2)
+            @m = Helper::MmapedFile.open(filepath)
+          end
+
+          # Update how much space we've used.
+          @used = @m.used
+
+          @positions[key] = @used - 8
         end
-
-        # Update how much space we've used.
-        @used = @m.used
-
-        @positions[key] = @used - 8
       end
 
       # Yield (key, pos). No locking is performed.
