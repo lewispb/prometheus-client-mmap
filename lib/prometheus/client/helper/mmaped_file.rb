@@ -1,7 +1,7 @@
 require 'prometheus/client/helper/entry_parser'
 require 'prometheus/client/helper/file_locker'
 require 'mmap'
-require 'fast_mmaped_file/fast_mmaped_file'
+require 'fast_mmaped_file'
 
 module Prometheus
   module Client
