@@ -39,15 +39,15 @@ module Prometheus
       end
 
       def read_value(key)
-        init_value(key) unless @positions.key?(key)
+        pos = @m.add_entry(@positions, key, 0.0)
 
-        @m.get_double(@positions[key])
+        @m.get_double(pos)
       end
 
       def write_value(key, value)
-        init_value(key) unless @positions.key?(key)
+        pos = @m.add_entry(@positions, key, 0.0)
 
-        pos = @positions[key]
+        # pos = @positions[key]
         @m[pos..pos + 7] = [value].pack('d')
       end
 
@@ -64,22 +64,8 @@ module Prometheus
 
       private
 
-      def ok(key)
-        @m.add_entry(@positions, key, 0.0)
-      rescue RuntimeError => e
-        raise e if e.message.match /.*ugh.*/
-        nil
-      end
-
       def init_value(key)
-        until ok(key)
-          filepath = @m.filepath
-          size = @m.size
-          @m.close
-
-          File.truncate(filepath, size * 2)
-          @m = Helper::MmapedFile.open(filepath)
-        end
+        @m.add_entry(@positions, key, 0.0)
       end
 
       # Yield (key, pos). No locking is performed.
