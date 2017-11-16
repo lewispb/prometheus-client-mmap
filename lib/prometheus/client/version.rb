@@ -1,5 +1,5 @@
 module Prometheus
   module Client
-    VERSION = '0.7.0.beta27'.freeze
+    VERSION = '0.7.0.beta28'.freeze
   end
 end

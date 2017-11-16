@@ -72,36 +72,14 @@ module Prometheus
       end
 
       def init_value(key)
-        @mutex.synchronize do
-          until ok(key)
-            filepath = @m.filepath
-            size = @m.size
-            @m.close
+        until ok(key)
+          filepath = @m.filepath
+          size = @m.size
+          @m.close
 
-            File.truncate(filepath, size * 2)
-            @m = Helper::MmapedFile.open(filepath)
-          end
-
-
+          File.truncate(filepath, size * 2)
+          @m = Helper::MmapedFile.open(filepath)
         end
-        # @m.add_entry(@positions, key, 0.0)
-        # @mutex.synchronize do
-        #   return if @positions.key?(key)
-        #
-        #   until @m.try_add_entry(key, 0.0) do
-        #     filepath = @m.filepath
-        #     size = @m.size
-        #     @m.close
-        #
-        #     File.truncate(filepath, size * 2)
-        #     @m = Helper::MmapedFile.open(filepath)
-        #   end
-        #
-        #   # Update how much space we've used.
-        #   @used = @m.used
-        #
-        #   @positions[key] = @used - 8
-        # end
       end
 
       # Yield (key, pos). No locking is performed.
