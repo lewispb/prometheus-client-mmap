@@ -2,7 +2,6 @@ require 'prometheus/client/helper/entry_parser'
 require 'prometheus/client/helper/file_locker'
 require 'mmap'
 require 'fast_mmaped_file'
-# require 'fast_mmaped_file.so'
 
 module Prometheus
   module Client
@@ -25,22 +24,6 @@ module Prometheus
 
         def used=(value)
           self[0..3] = [value].pack('l')
-        end
-
-        def try_add_entry(data, value)
-          self.used = START_POSITION if used.zero?
-
-          # Pad to be 8-byte aligned.
-          padded = data + (' ' * (8 - (data.length + 4) % 8))
-          entry = [data.length, padded, value].pack("lA#{padded.length}d")
-          used_ = used
-
-          return false if (used_ + entry.length) > @size
-
-          self[used_..used_ + entry.length] = entry
-          self.used = used_ + entry.length
-
-          true
         end
 
         def close

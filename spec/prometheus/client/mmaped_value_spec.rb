@@ -12,6 +12,7 @@ describe Prometheus::Client::MmapedValue, :temp_metrics_dir do
       described_class.class_variable_set(:@@files, {})
       described_class.class_variable_set(:@@pid, pid)
       allow(Prometheus::Client.configuration).to receive(:pid_provider).and_return(-> { pid })
+      allow(Process).to receive(:pid).and_return(pid)
     end
 
     describe 'counter type object initialized' do
@@ -29,7 +30,11 @@ describe Prometheus::Client::MmapedValue, :temp_metrics_dir do
         let(:new_pid) { pid - 1 }
 
         before do
+          counter.increment
+          @old_value = counter.get
+
           allow(Prometheus::Client.configuration).to receive(:pid_provider).and_return(-> { new_pid })
+          allow(Process).to receive(:pid).and_return(new_pid)
         end
 
         it 'initializing gauge MmapValue object type keeps old file data' do
@@ -45,14 +50,11 @@ describe Prometheus::Client::MmapedValue, :temp_metrics_dir do
         end
 
         it 'reinitialize restores all used file references and resets data' do
-          counter.increment
-          old_value = counter.get
-
           described_class.reinitialize_on_pid_change
 
           expect(described_class.class_variable_get(:@@files)).to have_key('counter')
           expect(described_class.class_variable_get(:@@files)).to have_key('gauge_all')
-          expect(counter.get).not_to eq(old_value)
+          expect(counter.get).not_to eq(@old_value)
         end
       end
     end
