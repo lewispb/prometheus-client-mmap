@@ -1,3 +1,5 @@
+require 'json'
+
 module Prometheus
   module Client
     module Helper

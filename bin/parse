@@ -1,0 +1,44 @@
+#!/usr/bin/env ruby
+$LOAD_PATH << File.expand_path('../../lib', __FILE__)
+require 'prometheus/client/helper/plain_file'
+require 'json'
+
+# output of following code is best used with `jq`
+
+class Object
+  def transform(&block)
+    yield self
+  end
+end
+
+def parse_arg
+  files = ARGV.select { |e| File.exist?(e) && !File.directory?(e) }
+  STDERR.puts 'parse [file ...]' if files.empty?
+
+  files
+end
+
+def parse(filepath)
+  file = Prometheus::Client::Helper::PlainFile.new(filepath)
+  entries = file.entries.map do |data, encoded_len, value_offset, _|
+    encoded, value = data.unpack(format('@4A%d@%dd', encoded_len, value_offset))
+    # puts encoded
+    [encoded, value]
+  end
+  { file: filepath, entries: entries }
+end
+
+def parse_entry(e)
+  represent_entry(*JSON.load(e))
+end
+
+def represent_entry(metric=nil, name=nil, labels=[], label_values=[])
+  { metric: metric, name: name, labels: labels.zip(label_values).to_h }
+end
+
+def represent(list)
+  list.map { |l| l[:entries].map! { |e, v| parse_entry(e).merge(value: v) }; l }
+    .transform { |s| JSON.dump(s) }
+end
+
+puts parse_arg.map { |f| parse(f) }.transform { |s| represent(s) }
