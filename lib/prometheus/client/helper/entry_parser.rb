@@ -1,3 +1,5 @@
+require 'prometheus/client/helper/json_parser'
+
 module Prometheus
   module Client
     module Helper
