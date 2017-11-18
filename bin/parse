@@ -5,15 +5,13 @@ require 'prometheus/client/helper/metrics_processing'
 require 'prometheus/client/helper/metrics_representation'
 require 'json'
 
-# output of following code is best used with `jq`
-
 class Object
   def transform(&block)
     yield self
   end
 end
 
-$as_text = true
+$as_text = false
 
 def parse_arg
   if ARGV.first == '--to-prom-text'
@@ -26,6 +24,8 @@ def parse_arg
   files
 end
 
+# Output most closely resembling binary file contents
+# best used with `jq`
 def to_json(files)
   files.map { |f| parse(f) }
     .map { |f| { filepath: f.filepath, entries: entries_to_json(f) } }
