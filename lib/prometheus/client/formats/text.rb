@@ -1,5 +1,8 @@
 require 'prometheus/client/uses_value_type'
 require 'prometheus/client/helper/json_parser'
+require 'prometheus/client/helper/plain_file'
+require 'prometheus/client/helper/metrics_processing'
+require 'prometheus/client/helper/metrics_representation'
 
 module Prometheus
   module Client
@@ -24,6 +27,10 @@ module Prometheus
         class << self
           def marshal(registry)
             lines = []
+            #
+            # registry.metrics.map do |metric|
+            #   [metric.name, { type: metric.type, help: escape(metric.docstring) }]
+            # end
 
             registry.metrics.each do |metric|
               lines << format(HELP_LINE, metric.name, escape(metric.docstring))
@@ -41,7 +48,7 @@ module Prometheus
             metrics = load_metrics(path)
 
             lines = []
-            merge_metrics(metrics).each do |name, metric|
+            Helper::MetricsProcessing.merge_metrics(metrics).each do |name, metric|
               lines << format(HELP_LINE, name, escape(metric[:help]))
               lines << format(TYPE_LINE, name, metric[:type])
 
@@ -54,69 +61,10 @@ module Prometheus
 
           private
 
-          def merge_metrics(metrics)
-            metrics.each_value do |metric|
-              metric[:samples] = merge_samples(metric[:samples], metric[:type], metric[:multiprocess_mode]).map do |(name, labels), value|
-                [name, labels.to_h, value]
-              end
-            end
-          end
-
-          def merge_samples(raw_samples, metric_type, multiprocess_mode)
-            samples = {}
-            raw_samples.each do |name, labels, value|
-              without_pid = labels.reject { |l| l[0] == 'pid' }
-
-              case metric_type
-                when :gauge
-                  case multiprocess_mode
-                    when 'min'
-                      s = samples.fetch([name, without_pid], value)
-                      samples[[name, without_pid]] = [s, value].min
-                    when 'max'
-                      s = samples.fetch([name, without_pid], value)
-                      samples[[name, without_pid]] = [s, value].max
-                    when 'livesum'
-                      s = samples.fetch([name, without_pid], 0.0)
-                      samples[[name, without_pid]] = s + value
-                    else # all/liveall
-                      samples[[name, labels]] = value
-                  end
-                else
-                  # Counter, Histogram and Summary.
-                  s = samples.fetch([name, without_pid], 0.0)
-                  samples[[name, without_pid]] = s + value
-              end
-            end
-
-            samples
-          end
-
           def load_metrics(path)
             metrics = {}
             Dir.glob(File.join(path, '*.db')).sort.each do |f|
-              parts = File.basename(f, '.db').split('_')
-              parts[-1].gsub!(/(?<=.)-\d+/, '') # remove trailing file number
-              type = parts[0].to_sym
-
-              MmapedDict.read_all_values(f).each do |key, value|
-                metric_name, name, labelnames, labelvalues = Helper::JsonParser.load(key)
-                metric = metrics.fetch(metric_name,
-                                       metric_name: metric_name,
-                                       help: 'Multiprocess metric',
-                                       type: type,
-                                       samples: []
-                )
-                if type == :gauge
-                  pid = parts[2..-1].join('_')
-                  metric[:multiprocess_mode] = parts[1]
-                  metric[:samples] += [[name, labelnames.zip(labelvalues) + [['pid', pid]], value]]
-                else
-                  # The duplicates and labels are fixed in the next for.
-                  metric[:samples] += [[name, labelnames.zip(labelvalues), value]]
-                end
-                metrics[metric_name] = metric
-              end
+              Helper::PlainFile.new(f).to_metrics(metrics)
             end
             metrics
           end

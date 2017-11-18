@@ -9,6 +9,24 @@ module Prometheus
           slice(0..3).unpack('l')[0]
         end
 
+        def parts
+          @parts ||= File.basename(filepath, '.db')
+                       .split('_')
+                       .map { |e| e.gsub(/-\d+$/, '') } # remove trailing -number
+        end
+
+        def type
+          parts[0].to_sym
+        end
+
+        def pid
+          parts[2..-1].join('_')
+        end
+
+        def multiprocess_mode
+          parts[1]
+        end
+
         def empty?
           size < MINIMUM_SIZE || used.zero?
         end
@@ -37,6 +55,35 @@ module Prometheus
               pos += 8
             end
           end
+        end
+
+        def parsed_entries
+          entries.map do |data, encoded_len, value_offset, _|
+            encoded, value = data.unpack(format('@4A%d@%dd', encoded_len, value_offset))
+            [encoded, value]
+          end
+        end
+
+        def to_metrics(metrics = {})
+          parsed_entries.each do |key, value|
+            metric_name, name, labelnames, labelvalues = JsonParser.load(key)
+            metric = metrics.fetch(metric_name,
+                                   metric_name: metric_name,
+                                   help: 'Multiprocess metric',
+                                   type: type,
+                                   samples: []
+            )
+            if type == :gauge
+              metric[:multiprocess_mode] = multiprocess_mode
+              metric[:samples] += [[name, labelnames.zip(labelvalues) + [['pid', pid]], value]]
+            else
+              # The duplicates and labels are fixed in the next for.
+              metric[:samples] += [[name, labelnames.zip(labelvalues), value]]
+            end
+            metrics[metric_name] = metric
+          end
+
+          metrics
         end
       end
     end
