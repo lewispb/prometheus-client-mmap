@@ -4,6 +4,8 @@ module Prometheus
   module Client
     module Helper
       module EntryParser
+        class ParsingError < RuntimeError;
+        end
         MINIMUM_SIZE = 8
         START_POSITION = 8
 
@@ -59,33 +61,52 @@ module Prometheus
           end
         end
 
-        def parsed_entries
-          entries.map do |data, encoded_len, value_offset, _|
-            encoded, value = data.unpack(format('@4A%d@%dd', encoded_len, value_offset))
-            [encoded, value]
+        def parsed_entries(ignore_errors = false)
+          result = entries.map do |data, encoded_len, value_offset, _|
+            begin
+              encoded, value = data.unpack(format('@4A%d@%dd', encoded_len, value_offset))
+              [encoded, value]
+            rescue ArgumentError => e
+              Prometheus::Client.logger.debug("Error processing data: #{bin_to_hex(data[0, 7])} len: #{encoded_len} value_offset: #{value_offset}")
+              raise ParsingError(e) unless ignore_errors
+            end
           end
+
+          result.reject { |e| e.nil? } if ignore_errors
+          result
         end
 
-        def to_metrics(metrics = {})
-          parsed_entries.each do |key, value|
-            metric_name, name, labelnames, labelvalues = JsonParser.load(key)
-            metric = metrics.fetch(metric_name,
-                                   metric_name: metric_name,
-                                   help: 'Multiprocess metric',
-                                   type: type,
-                                   samples: []
-            )
-            if type == :gauge
-              metric[:multiprocess_mode] = multiprocess_mode
-              metric[:samples] += [[name, labelnames.zip(labelvalues) + [['pid', pid]], value]]
-            else
-              # The duplicates and labels are fixed in the next for.
-              metric[:samples] += [[name, labelnames.zip(labelvalues), value]]
+        def to_metrics(metrics = {}, ignore_errors = false)
+          parsed_entries(ignore_errors).each do |key, value|
+            begin
+              metric_name, name, labelnames, labelvalues = JsonParser.load(key)
+              metric = metrics.fetch(metric_name,
+                                     metric_name: metric_name,
+                                     help: 'Multiprocess metric',
+                                     type: type,
+                                     samples: []
+              )
+              if type == :gauge
+                metric[:multiprocess_mode] = multiprocess_mode
+                metric[:samples] += [[name, labelnames.zip(labelvalues) + [['pid', pid]], value]]
+              else
+                # The duplicates and labels are fixed in the next for.
+                metric[:samples] += [[name, labelnames.zip(labelvalues), value]]
+              end
+              metrics[metric_name] = metric
+            rescue JSON::ParserError => e
+              raise ParsingError(e) unless ignore_errors
             end
-            metrics[metric_name] = metric
           end
 
+          metrics.reject { |e| e.nil? } if ignore_errors
           metrics
+        end
+
+        private
+
+        def bin_to_hex(s)
+          s.each_byte.map { |b| b.to_s(16) }.join
         end
       end
     end

@@ -1,5 +1,6 @@
 #!/usr/bin/env ruby
 $LOAD_PATH << File.expand_path('../../lib', __FILE__)
+require 'prometheus/client'
 require 'prometheus/client/helper/plain_file'
 require 'prometheus/client/helper/metrics_processing'
 require 'prometheus/client/helper/metrics_representation'
@@ -28,12 +29,12 @@ end
 # best used with `jq`
 def to_json(files)
   files.map { |f| parse(f) }
-    .map { |f| { filepath: f.filepath, entries: entries_to_json(f) } }
+    .map { |f| { filepath: f.filepath, entries: entries_to_json(f.parsed_entries(true)) } }
     .transform { |s| JSON.dump(s) }
 end
 
 def to_prom_text(files)
-  files.each_with_object({}) { |f, metrics| parse(f).to_metrics(metrics) }
+  files.each_with_object({}) { |f, metrics| parse(f).to_metrics(metrics, true) }
     .transform(&Prometheus::Client::Helper::MetricsProcessing.method(:merge_metrics))
     .transform(&Prometheus::Client::Helper::MetricsRepresentation.method(:to_text))
 end
@@ -43,7 +44,7 @@ def parse(filepath)
 end
 
 def entries_to_json(entries)
-  entries.parsed_entries.map { |e, v| entry_to_json(*JSON.load(e)).merge(value: v) }
+  entries.map { |e, v| entry_to_json(*JSON.load(e)).merge(value: v) }
 end
 
 def entry_to_json(metric=nil, name=nil, labels=[], label_values=[])
