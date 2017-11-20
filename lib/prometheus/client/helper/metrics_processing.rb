@@ -4,9 +4,7 @@ module Prometheus
       module MetricsProcessing
         def self.merge_metrics(metrics)
           metrics.each_value do |metric|
-            metric[:samples] = merge_samples(metric[:samples], metric[:type], metric[:multiprocess_mode]).map do |(name, labels), value|
-              [name, labels, value]
-            end
+            metric[:samples] = merge_samples(metric[:samples], metric[:type], metric[:multiprocess_mode])
           end
         end
 

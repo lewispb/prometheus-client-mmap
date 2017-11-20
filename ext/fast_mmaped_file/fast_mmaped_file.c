@@ -170,8 +170,18 @@ VALUE method_get_double(VALUE self, VALUE index) {
 
 #include <jsmn.h>
 
+#define min(a,b) \
+    ({ __typeof__ (a) _a = (a); \
+       __typeof__ (b) _b = (b); \
+     _a < _b ? _a : _b; })
+
 VALUE token_to_s(char* json, jsmntok_t *t){
-    return rb_str_new(json + t->start, t->end - t->start);
+    int len = t->end - t->start;
+    if (len == 0) {
+        return rb_str_new_literal("");
+    } else {
+        return rb_str_new(json + t->start, t->end - t->start);
+    }
 }
 
 VALUE method_fast_json_parse(VALUE self, VALUE source){
@@ -196,7 +206,12 @@ VALUE method_fast_json_parse(VALUE self, VALUE source){
     for(int i = 0; i < label_cnt; i++){
         int key = 4 + i;
         int val = 5 + label_cnt + i;
-        rb_hash_aset(labels, token_to_s(json, &t[key]), token_to_s(json, &t[val]));
+
+        if (strncmp("null", json + t[val].start, min(4, t[val].end - t[val].start)) == 0) {
+            rb_hash_aset(labels, token_to_s(json, &t[key]), Qnil);
+        } else {
+            rb_hash_aset(labels, token_to_s(json, &t[key]), token_to_s(json, &t[val]));
+        }
     }
 
     return rb_ary_new_from_args(3, token_to_s(json, &t[1]), token_to_s(json, &t[2]), labels);
