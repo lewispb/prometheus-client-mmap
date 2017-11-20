@@ -10,25 +10,7 @@
 VALUE MMAPED_FILE = Qnil;
 
 #define START_POSITION 8
-
-VALUE rb_hash_has_key(VALUE hash, VALUE key);
-
-VALUE method_get_double(VALUE self, VALUE index) {
-    mm_ipc *i_mm;
-    GetMmap(self, i_mm, MM_MODIFY);
-
-    Check_Type(index, T_FIXNUM);
-    size_t idx = NUM2UINT(index);
-
-    if ((i_mm->t->real + sizeof(double)) <= idx) {
-        rb_raise(rb_eIndexError, "index %ld out of string", idx);
-    }
-
-    double tmp;
-
-    memcpy(&tmp, (char *)i_mm->t->addr + idx, sizeof(double));
-    return DBL2NUM(tmp);
-}
+#define INITIAL_SIZE (2 * sizeof(int32_t))
 
 void expand(mm_ipc *i_mm, size_t len){
     int fd;
@@ -64,9 +46,46 @@ void expand(mm_ipc *i_mm, size_t len){
     i_mm->t->real = len;
 }
 
+inline uint32_t padding_length(uint32_t key_length){
+    return 8 - (key_length + 4) % 8; // padding | 8 byte aligned
+}
+
+void save_entry(mm_ipc *i_mm, uint32_t offset, VALUE key, VALUE value){
+    uint32_t key_length = (uint32_t)RSTRING_LEN(key);
+
+    char *pos = (char *)i_mm->t->addr + offset;
+
+    memcpy(pos, &key_length, sizeof(uint32_t));
+    pos += sizeof(uint32_t);
+
+    memmove(pos, StringValuePtr(key), key_length);
+    pos += key_length;
+
+    memset(pos, ' ', padding_length(key_length));
+    pos += padding_length(key_length);
+
+    double val = NUM2DBL(value);
+    memcpy(pos, &val, sizeof(double));
+}
+
+inline uint32_t load_used(mm_ipc *i_mm){
+    uint32_t used=0;
+    memcpy(&used, (char *)i_mm->t->addr, sizeof(uint32_t));
+
+    if (used == 0){
+        used = START_POSITION;
+    }
+    return used;
+}
+
+inline void save_used(mm_ipc *i_mm, uint32_t used){
+    memcpy((char *)i_mm->t->addr, &used, sizeof(uint32_t));
+}
+
 VALUE method_add_entry(VALUE self, VALUE positions, VALUE key, VALUE value) {
     Check_Type(positions, T_HASH);
     Check_Type(key, T_STRING);
+
     VALUE position = rb_hash_lookup(positions, key);
     if (position != Qnil){
         return position;
@@ -75,53 +94,48 @@ VALUE method_add_entry(VALUE self, VALUE positions, VALUE key, VALUE value) {
     mm_ipc *i_mm;
     GetMmap(self, i_mm, MM_MODIFY);
 
-    if ((i_mm->t->len) < sizeof(int32_t)) {
-        expand(i_mm, sizeof(int32_t)); // TODO: better size
+    if ((i_mm->t->len) < INITIAL_SIZE) {
+        expand(i_mm, INITIAL_SIZE);
     }
 
-    uint32_t used = 0;
-
-    memcpy(&used, (char *)i_mm->t->addr, sizeof(uint32_t));
-
-    if (used == 0){
-        used = START_POSITION;
+    if (i_mm->t->flag & MM_FROZEN){
+        rb_error_frozen("mmap");
     }
 
-    long slen = RSTRING_LEN(key);
-    uint32_t padding_length = 8 - (slen + 4) % 8; // padding | 8 byte aligned
-    //TODO: check slen if its less than uint32 throw exception otherwise
-    uint32_t entry_length = (uint32_t)slen;
-    uint32_t new_used = used + sizeof(uint32_t) + entry_length + padding_length + sizeof(double);
+    if (RSTRING_LEN(key) > UINT32_MAX){
+        rb_raise(rb_eArgError, "string length gt %u", UINT32_MAX);
+    }
 
-    if (i_mm->t->len < new_used) {
+    uint32_t key_length = (uint32_t)RSTRING_LEN(key);
+    uint32_t value_offset = sizeof(uint32_t) + key_length + padding_length(key_length);
+    uint32_t entry_length = value_offset + sizeof(double);
+
+    uint32_t used = load_used(i_mm);
+    while (i_mm->t->len < (used + entry_length)) {
         expand(i_mm, i_mm->t->len * 2);
     }
 
-    //TODO: add checks if mmap can be written to
-
-    char *pos = (char *)i_mm->t->addr + used;
-
-    memcpy(pos, &entry_length, sizeof(uint32_t));
-    pos += sizeof(uint32_t);
-
-    memmove(pos, StringValuePtr(key), slen);
-    pos += slen;
-
-    memset(pos, ' ', padding_length);
-    pos += padding_length;
-
-    double val = NUM2DBL(value);
-    memcpy(pos, &val, sizeof(double));
-
-
-    position = INT2NUM(new_used - 8);
-    rb_hash_aset(positions, key, position);
-
-    memcpy((char *)i_mm->t->addr, &new_used, sizeof(uint32_t));
-
-    return position;
+    save_entry(i_mm, used, key, value);
+    save_used(i_mm, used + entry_length);
+    return rb_hash_aset(positions, key, INT2NUM(used + value_offset));
 }
 
+VALUE method_get_double(VALUE self, VALUE index) {
+    mm_ipc *i_mm;
+    GetMmap(self, i_mm, MM_MODIFY);
+
+    Check_Type(index, T_FIXNUM);
+    size_t idx = NUM2UINT(index);
+
+    if ((i_mm->t->real + sizeof(double)) <= idx) {
+        rb_raise(rb_eIndexError, "index %ld out of string", idx);
+    }
+
+    double tmp;
+
+    memcpy(&tmp, (char *)i_mm->t->addr + idx, sizeof(double));
+    return DBL2NUM(tmp);
+}
 
 void Init_fast_mmaped_file() {
     MMAPED_FILE = rb_define_module("FastMmapedFile");
