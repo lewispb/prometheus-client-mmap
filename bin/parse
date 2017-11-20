@@ -7,6 +7,8 @@ require 'prometheus/client/helper/metrics_representation'
 require 'json'
 require 'optparse'
 
+require 'fast_mmaped_file'
+
 options = {}
 OptionParser.new do |opts|
   opts.banner = 'Usage: parse [options] files...'
@@ -36,8 +38,8 @@ end
 # best used with `jq`
 def to_json(files)
   files.map { |f| Prometheus::Client::Helper::PlainFile.new(f) }
-    .map { |f| { filepath: f.filepath, entries: entries_to_json(f.parsed_entries(true)) } }
-    .transform { |s| JSON.dump(s) }
+    .map { |f| { filepath: f.filepath, entries: fast_entries_to_json(f.parsed_entries(true)) } }
+    .transform { |s| JSON.dump(s); nil }
 end
 
 def to_prom_text(files)
@@ -45,6 +47,10 @@ def to_prom_text(files)
     .each_with_object({}) { |f, metrics| f.to_metrics(metrics, true) }
     .transform(&Prometheus::Client::Helper::MetricsProcessing.method(:merge_metrics))
     .transform(&Prometheus::Client::Helper::MetricsRepresentation.method(:to_text))
+end
+
+def fast_entries_to_json(entries)
+  entries.map {|e, v| metric, name, labels = FastMmapedFile.fast_json_parse(e); { metric: metric, name: name, labels: labels, value: v } }
 end
 
 def entries_to_json(entries)

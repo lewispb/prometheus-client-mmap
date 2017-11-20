@@ -168,8 +168,44 @@ VALUE method_get_double(VALUE self, VALUE index) {
     return DBL2NUM(tmp);
 }
 
+#include <jsmn.h>
+
+VALUE token_to_s(char* json, jsmntok_t *t){
+    return rb_str_new(json + t->start, t->end - t->start);
+}
+
+VALUE method_fast_json_parse(VALUE self, VALUE source){
+    Check_Type(source, T_STRING);
+    NIL_P(self);
+
+    jsmn_parser parser;
+    jsmn_init(&parser);
+
+    char *json = StringValuePtr(source);
+    jsmntok_t t[128];
+    int r = jsmn_parse(&parser, json, RSTRING_LEN(source), t, sizeof(t)/sizeof(t[0]));
+
+    if (r < 3) {
+        return Qnil;
+    }
+
+    VALUE labels = rb_hash_new();
+    int label_cnt = (r-5)/2;
+    //TODO: (r - 4) % 2 == 0
+
+    for(int i = 0; i < label_cnt; i++){
+        int key = 4 + i;
+        int val = 5 + label_cnt + i;
+        rb_hash_aset(labels, token_to_s(json, &t[key]), token_to_s(json, &t[val]));
+    }
+
+    return rb_ary_new_from_args(3, token_to_s(json, &t[1]), token_to_s(json, &t[2]), labels);
+}
+
 void Init_fast_mmaped_file() {
+
     MMAPED_FILE = rb_define_module("FastMmapedFile");
+    rb_define_singleton_method(MMAPED_FILE, "fast_json_parse", method_fast_json_parse, 1);
     rb_define_method(MMAPED_FILE, "get_double", method_get_double, 1);
     rb_define_method(MMAPED_FILE, "used", method_load_used, 0);
     rb_define_method(MMAPED_FILE, "used=", method_save_used, 1);

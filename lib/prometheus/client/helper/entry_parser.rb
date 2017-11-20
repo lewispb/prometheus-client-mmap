@@ -87,14 +87,14 @@ module Prometheus
             end
           end
 
-          metrics.reject!(&:nil?) if ignore_errors
+          result.reject { |e| e.nil? } if ignore_errors
           result
         end
 
         def to_metrics(metrics = {}, ignore_errors = false)
           parsed_entries(ignore_errors).each do |key, value|
             begin
-              metric_name, name, labelnames, labelvalues = JsonParser.load(key)
+              metric_name, name, labels = FastMmapedFile.fast_json_parse(key)
               labelnames ||= []
               labelvalues ||= []
 
@@ -105,19 +105,18 @@ module Prometheus
                                      samples: [])
               if type == :gauge
                 metric[:multiprocess_mode] = multiprocess_mode
-                metric[:samples] += [[name, labelnames.zip(labelvalues) + [['pid', pid]], value]]
+                metric[:samples] += [[name, labels.merge(pid: pid), value]]
               else
                 # The duplicates and labels are fixed in the next for.
-                metric[:samples] += [[name, labelnames.zip(labelvalues), value]]
+                metric[:samples] += [[name, labels, value]]
               end
               metrics[metric_name] = metric
-
             rescue JSON::ParserError => e
               raise ParsingError(e) unless ignore_errors
             end
           end
 
-          metrics.reject!(&:nil?) if ignore_errors
+          metrics.reject { |e| e.nil? } if ignore_errors
           metrics
         end
 

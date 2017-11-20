@@ -5,35 +5,56 @@ module Prometheus
         def self.merge_metrics(metrics)
           metrics.each_value do |metric|
             metric[:samples] = merge_samples(metric[:samples], metric[:type], metric[:multiprocess_mode]).map do |(name, labels), value|
-              [name, labels.to_h, value]
+              [name, labels, value]
             end
+          end
+        end
+
+        def self.min(a, b)
+          if a < b
+            a
+          else
+            b
+          end
+        end
+
+        def self.max(a, b)
+          if a > b
+            a
+          else
+            b
           end
         end
 
         def self.merge_samples(raw_samples, metric_type, multiprocess_mode)
           samples = {}
           raw_samples.each do |name, labels, value|
-            without_pid = labels.reject { |l| l[0] == 'pid' }
+            key = { name: name, labels: labels }
+            # without_pid = labels.delete(:pid)
 
             case metric_type
               when :gauge
                 case multiprocess_mode
                   when 'min'
-                    s = samples.fetch([name, without_pid], value)
-                    samples[[name, without_pid]] = [s, value].min
+                    labels.delete(:pid)
+                    s = samples.fetch(key, value)
+                    samples[key] = min(s, value)
                   when 'max'
-                    s = samples.fetch([name, without_pid], value)
-                    samples[[name, without_pid]] = [s, value].max
+                    labels.delete(:pid)
+                    s = samples.fetch(key, value)
+                    samples[key] = max(s, value)
                   when 'livesum'
-                    s = samples.fetch([name, without_pid], 0.0)
-                    samples[[name, without_pid]] = s + value
+                    labels.delete(:pid)
+                    s = samples.fetch(key, 0.0)
+                    samples[key] = s + value
                   else # all/liveall
-                    samples[[name, labels]] = value
+                    samples[key] = value
                 end
               else
+                labels.delete(:pid)
                 # Counter, Histogram and Summary.
-                s = samples.fetch([name, without_pid], 0.0)
-                samples[[name, without_pid]] = s + value
+                s = samples.fetch(key, 0.0)
+                samples[key] = s + value
             end
           end
 
