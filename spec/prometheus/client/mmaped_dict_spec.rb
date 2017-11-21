@@ -70,17 +70,16 @@ describe Prometheus::Client::MmapedDict do
       positions = data.positions
 
       # Generated via https://github.com/luismartingarcia/protocol:
-      # protocol "PID:4,Used:4,Pad:4,K1 Size:4,K1 Name:4,K1 Value:8,K2 Size:4,K2 Name:4,K2 Value:8"
+      # protocol "Used:4,Pad:4,K1 Size:4,K1 Name:4,K1 Value:8,K2 Size:4,K2 Name:4,K2 Value:8"
       #
       # 0                   1                   2                   3
       # 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
       # +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-      # |  PID  |  Used |  Pad  |K1 Size|K1 Name|   K1 Value    |K2 Size|
+      # |  Used |  Pad  |K1 Size|K1 Name|   K1 Value    |K2 Size|K2 Name|
       # +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-      # |K2 Name|    K2 Value   |
-      # +-+-+-+-+-+-+-+-+-+-+-+-+
+      # |  K2 Value   |
+      # +-+-+-+-+-+-+-+
       #
-      # Note that the padding to an 8-byte alignment doesn't really happen
       # because the implementation doesn't take into account the starting bit.
       expect(positions).to eq({ 'foo' => 16, 'bar' => 32 })
     end
