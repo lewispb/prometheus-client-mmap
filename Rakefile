@@ -23,7 +23,7 @@ Bundler::GemHelper.install_tasks
 
 desc 'Publish gem to RubyGems.org'
 task :publish_gem do |_t|
-  gem = GemPublisher.publish_if_updated('yourgem.gemspec', :rubygems)
+  gem = GemPublisher.publish_if_updated('prometheus-client-mmap.gemspec', :rubygems)
   puts "Published #{gem}" if gem
 end
 
