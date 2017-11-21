@@ -184,16 +184,12 @@ VALUE token_to_s(char* json, jsmntok_t *t){
     }
 }
 
-VALUE method_fast_json_parse(VALUE self, VALUE source){
-    Check_Type(source, T_STRING);
-    NIL_P(self);
-
+VALUE fast_json_parse(char* json, size_t json_size){
     jsmn_parser parser;
     jsmn_init(&parser);
 
-    char *json = StringValuePtr(source);
     jsmntok_t t[128];
-    int r = jsmn_parse(&parser, json, RSTRING_LEN(source), t, sizeof(t)/sizeof(t[0]));
+    int r = jsmn_parse(&parser, json, json_size, t, sizeof(t)/sizeof(t[0]));
 
     if (r < 3) {
         return Qnil;
@@ -206,6 +202,7 @@ VALUE method_fast_json_parse(VALUE self, VALUE source){
     for(int i = 0; i < label_cnt; i++){
         int key = 4 + i;
         int val = 5 + label_cnt + i;
+        //TODO: add type checks
 
         if (strncmp("null", json + t[val].start, min(4, t[val].end - t[val].start)) == 0) {
             rb_hash_aset(labels, token_to_s(json, &t[key]), Qnil);
@@ -217,10 +214,62 @@ VALUE method_fast_json_parse(VALUE self, VALUE source){
     return rb_ary_new_from_args(3, token_to_s(json, &t[1]), token_to_s(json, &t[2]), labels);
 }
 
+
+VALUE method_fast_json_parse(VALUE self, VALUE source){
+    Check_Type(source, T_STRING);
+    NIL_P(self);
+
+    return fast_json_parse(StringValuePtr(source), RSTRING_LEN(source));
+}
+
+VALUE method_fast_entries(VALUE self, VALUE _data){
+    Check_Type(_data, T_STRING);
+    NIL_P(self);
+
+    char *data = StringValuePtr(_data);
+    uint64_t data_len = RSTRING_LEN(_data);
+
+    uint32_t used;
+    memcpy(&used, data, sizeof(uint32_t));
+
+    uint32_t pos = START_POSITION;
+
+    while (pos < used && (pos + 2*sizeof(uint32_t)) < data_len) {
+        uint32_t encoded_len, first_bytes;
+        memcpy(&encoded_len, data + pos, sizeof(uint32_t));
+        pos += sizeof(uint32_t);
+
+        memcpy(&first_bytes, data + pos, sizeof(uint32_t));
+        if (encoded_len == 0 || first_bytes == 0){
+            pos += 8;
+            continue; // do not parse empty data
+        }
+
+        uint32_t value_offset = encoded_len + padding_length(encoded_len);
+        VALUE metric_name_labels = fast_json_parse(data + pos, encoded_len);
+
+        double value;
+        pos += value_offset;
+        memcpy(&value, data + pos, sizeof(double));
+
+        rb_yield_values(4, rb_ary_entry(metric_name_labels, 0),
+         rb_ary_entry(metric_name_labels, 1),
+         rb_ary_entry(metric_name_labels, 2),
+         DBL2NUM(value)
+         );
+
+        pos += sizeof(double);
+    }
+
+    return Qnil;
+}
+
 void Init_fast_mmaped_file() {
 
     MMAPED_FILE = rb_define_module("FastMmapedFile");
     rb_define_singleton_method(MMAPED_FILE, "fast_json_parse", method_fast_json_parse, 1);
+    rb_define_singleton_method(MMAPED_FILE, "fast_entries", method_fast_entries, 1);
+
     rb_define_method(MMAPED_FILE, "get_double", method_get_double, 1);
     rb_define_method(MMAPED_FILE, "used", method_load_used, 0);
     rb_define_method(MMAPED_FILE, "used=", method_save_used, 1);

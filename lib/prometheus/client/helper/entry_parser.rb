@@ -1,4 +1,5 @@
 require 'prometheus/client/helper/json_parser'
+require 'fast_mmaped_file'
 
 module Prometheus
   module Client
@@ -92,9 +93,8 @@ module Prometheus
         end
 
         def to_metrics(metrics = {}, ignore_errors = false)
-          parsed_entries(ignore_errors).each do |key, value|
+          FastMmapedFile.fast_entries(data) do |metric_name, name, labels, value|
             begin
-              metric_name, name, labels = FastMmapedFile.fast_json_parse(key)
               labelnames ||= []
               labelvalues ||= []
 
@@ -105,9 +105,9 @@ module Prometheus
                                      samples: [])
               if type == :gauge
                 metric[:multiprocess_mode] = multiprocess_mode
-                metric[:samples] = merge_samples(name, labels, value, metric[:samples])
+                merge_samples(name, labels, value, metric[:samples])
               else
-                metric[:samples] = merge_samples(name, labels, value, metric[:samples])
+                merge_samples(name, labels, value, metric[:samples])
                 # The duplicates and labels are fixed in the next for.
               end
               metrics[metric_name] = metric
@@ -143,23 +143,23 @@ module Prometheus
             when :gauge
               case multiprocess_mode
                 when 'min'
-                  key = labels.merge(__key_name: name)
+                  key = labels.merge!(__key_name: name)
                   s = samples.fetch(key, value)
                   samples[key] = min(s, value)
                 when 'max'
-                  key = labels.merge(__key_name: name)
+                  key = labels.merge!(__key_name: name)
                   s = samples.fetch(key, value)
                   samples[key] = max(s, value)
                 when 'livesum'
-                  key = labels.merge(__key_name: name)
+                  key = labels.merge!(__key_name: name)
                   s = samples.fetch(key, 0.0)
                   samples[key] = s + value
                 else # all/liveall
-                  key = labels.merge(pid: pid, __key_name: name)
+                  key = labels.merge!(pid: pid, __key_name: name)
                   samples[key] = value
               end
             else
-              key = labels.merge(__key_name: name)
+              key = labels.merge!(__key_name: name)
               # Counter, Histogram and Summary.
               s = samples.fetch(key, 0.0)
               samples[key] = s + value
