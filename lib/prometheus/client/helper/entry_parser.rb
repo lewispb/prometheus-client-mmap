@@ -105,10 +105,10 @@ module Prometheus
                                      samples: [])
               if type == :gauge
                 metric[:multiprocess_mode] = multiprocess_mode
-                metric[:samples] += [[name, labels.merge(pid: pid), value]]
+                metric[:samples] = merge_samples(name, labels, value, metric[:samples])
               else
+                metric[:samples] = merge_samples(name, labels, value, metric[:samples])
                 # The duplicates and labels are fixed in the next for.
-                metric[:samples] += [[name, labels, value]]
               end
               metrics[metric_name] = metric
             rescue JSON::ParserError => e
@@ -118,6 +118,54 @@ module Prometheus
 
           metrics.reject { |e| e.nil? } if ignore_errors
           metrics
+        end
+
+
+        def min(a, b)
+          if a < b
+            a
+          else
+            b
+          end
+        end
+
+        def max(a, b)
+          if a > b
+            a
+          else
+            b
+          end
+        end
+
+        def merge_samples(name, labels, value, samples)
+          samples ||= {}
+          case type
+            when :gauge
+              case multiprocess_mode
+                when 'min'
+                  key = labels.merge(__key_name: name)
+                  s = samples.fetch(key, value)
+                  samples[key] = min(s, value)
+                when 'max'
+                  key = labels.merge(__key_name: name)
+                  s = samples.fetch(key, value)
+                  samples[key] = max(s, value)
+                when 'livesum'
+                  key = labels.merge(__key_name: name)
+                  s = samples.fetch(key, 0.0)
+                  samples[key] = s + value
+                else # all/liveall
+                  key = labels.merge(pid: pid, __key_name: name)
+                  samples[key] = value
+              end
+            else
+              key = labels.merge(__key_name: name)
+              # Counter, Histogram and Summary.
+              s = samples.fetch(key, 0.0)
+              samples[key] = s + value
+          end
+
+          samples
         end
 
         private

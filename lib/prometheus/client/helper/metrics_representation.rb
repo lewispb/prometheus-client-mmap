@@ -19,8 +19,9 @@ module Prometheus
           metrics.each do |name, metric|
             lines << format(HELP_LINE, name, escape(metric[:help]))
             lines << format(TYPE_LINE, name, metric[:type])
-            metric[:samples].each do |key, value|
-              lines << metric(key[:name], format_labels(key[:labels]), value)
+            metric[:samples].each do |labels, value|
+              key = labels.delete(:__key_name)
+              lines << metric(key, format_labels(labels), value)
             end
           end
 
