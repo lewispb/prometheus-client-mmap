@@ -20,4 +20,6 @@ Gem::Specification.new do |s|
   s.add_runtime_dependency 'mmap2', '~> 2.2', '>= 2.2.9'
   s.add_development_dependency 'gem_publisher', '~> 1.1.1'
   s.add_development_dependency 'rake-compiler', '~> 1.0.4'
+  s.add_development_dependency 'ruby-prof', '~> 0.16.2'
+
 end

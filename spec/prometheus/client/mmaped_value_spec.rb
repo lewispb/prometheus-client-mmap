@@ -49,6 +49,26 @@ describe Prometheus::Client::MmapedValue, :temp_metrics_dir do
             .to change { described_class.class_variable_get(:@@pid) }.from(pid).to(new_pid)
         end
 
+        it '#increment updates pid' do
+          expect { counter.increment }
+            .to change { described_class.class_variable_get(:@@pid) }.from(pid).to(new_pid)
+        end
+
+        it '#increment updates pid' do
+          expect { counter.increment }
+            .to change { described_class.class_variable_get(:@@pid) }.from(pid).to(new_pid)
+        end
+
+        it '#get updates pid' do
+          expect { counter.get }
+            .to change { described_class.class_variable_get(:@@pid) }.from(pid).to(new_pid)
+        end
+
+        it '#set updates pid' do
+          expect { counter.set(1) }
+            .to change { described_class.class_variable_get(:@@pid) }.from(pid).to(new_pid)
+        end
+
         it 'reinitialize restores all used file references and resets data' do
           described_class.reinitialize_on_pid_change
 

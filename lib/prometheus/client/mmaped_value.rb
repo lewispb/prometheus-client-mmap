@@ -19,8 +19,6 @@ module Prometheus
           @file_prefix += '_' + multiprocess_mode.to_s
         end
 
-        self.class.reset_on_pid_change
-        # initialize_file
         @pid = -1
 
         @mutex = Mutex.new
@@ -65,6 +63,7 @@ module Prometheus
       def initialize_file
         VALUE_LOCK.synchronize do
           return if @file && !pid_changed?
+          self.class.reset_on_pid_change
 
           @pid = Process.pid
           unless @@files.has_key?(@file_prefix)
@@ -90,16 +89,17 @@ module Prometheus
       end
 
       def self.reset_on_pid_change
-        VALUE_LOCK.synchronize do
-          if pid_changed?
-            @@pid = Process.pid
-            @@files = {}
-          end
+        if pid_changed?
+          @@pid = Process.pid
+          @@files = {}
         end
       end
 
       def self.reinitialize_on_pid_change
-        reset_on_pid_change
+        VALUE_LOCK.synchronize do
+          reset_on_pid_change
+        end
+
         ObjectSpace.each_object(MmapedValue, &:reinitialize)
       end
 
