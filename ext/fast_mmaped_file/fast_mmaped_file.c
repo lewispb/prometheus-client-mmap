@@ -7,6 +7,15 @@
 
 #include "mmap.h"
 
+#ifdef UNUSED
+#elif defined(__GNUC__)
+#define UNUSED(x) UNUSED_ ## x __attribute__((unused))
+#elif defined(__LCLINT__)
+#define UNUSED(x) /*@unused@*/ x
+#else
+#define UNUSED(x) x
+#endif
+
 VALUE MMAPED_FILE = Qnil;
 
 #define START_POSITION 8
@@ -215,16 +224,14 @@ VALUE fast_json_parse(char* json, size_t json_size){
 }
 
 
-VALUE method_fast_json_parse(VALUE self, VALUE source){
+VALUE method_fast_json_parse(VALUE UNUSED(self), VALUE source){
     Check_Type(source, T_STRING);
-    NIL_P(self);
 
     return fast_json_parse(StringValuePtr(source), RSTRING_LEN(source));
 }
 
-VALUE method_fast_entries(VALUE self, VALUE _data){
+VALUE method_fast_entries(VALUE UNUSED(self), VALUE _data){
     Check_Type(_data, T_STRING);
-    NIL_P(self);
 
     char *data = StringValuePtr(_data);
     uint64_t data_len = RSTRING_LEN(_data);
