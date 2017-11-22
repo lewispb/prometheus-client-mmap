@@ -3,7 +3,7 @@
   variables:
     prometheus_multiproc_dir: tmp/
   script:
-    - rspec # prevent us from pushing to coveralls
+    - rake spec
   artifacts:
     paths:
       - coverage/
@@ -16,6 +16,8 @@ ruby:2.4:
   <<: *test-job
 
 fuzzbert:
+  dependencies:
+    - ruby:2.4
   image: ruby:2.4
   variables:
     prometheus_multiproc_dir: tmp/
