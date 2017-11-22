@@ -4,7 +4,7 @@ require 'prometheus/client'
 require 'prometheus/client/helper/mmaped_file'
 
 module MmapedFileHelper
-  def self.assert_equals(a,b)
+  def self.assert_equals(a, b)
     raise "#{a} not equal #{b}" unless a == b || a.is_a?(Float) && a.nan? && b.is_a?(Float) && b.nan?
   end
 
@@ -60,7 +60,7 @@ fuzz 'MmapedFile' do
     c = FuzzBert::Container.new
     c << FuzzBert::Generators.fixed([10000, 0, 11, '[1,1,[],[]] ', 1].pack('LLLA12d'))
     c << FuzzBert::Generators.random(2)
-    c << FuzzBert::Generators.fixed([0,0].pack('CC'))
+    c << FuzzBert::Generators.fixed([0, 0].pack('CC'))
     c << FuzzBert::Generators.fixed('[1,1,[],[]]')
     c << FuzzBert::Generators.random
     c.generator
