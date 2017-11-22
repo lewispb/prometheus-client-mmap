@@ -5,19 +5,18 @@ require 'rake/extensiontask'
 require 'gem_publisher'
 
 desc 'Default: run specs'
-# task default: [:spec, :rubocop]
-task default: []
+task default: [:spec]
 
 # test alias
 task test: :spec
 
-# desc 'Run specs'
-# RSpec::Core::RakeTask.new do |t|
-#  t.rspec_opts = '--require ./spec/spec_helper.rb'
-# end
+desc 'Run specs'
+RSpec::Core::RakeTask.new do |t|
+  t.rspec_opts = '--require ./spec/spec_helper.rb'
+end
 
-# desc 'Lint code'
-# RuboCop::RakeTask.new
+desc 'Lint code'
+RuboCop::RakeTask.new
 
 Bundler::GemHelper.install_tasks
 
@@ -31,11 +30,7 @@ task :console do
   exec 'irb -r prometheus -I ./lib'
 end
 
-gemspec = Gem::Specification::load(File.expand_path('../prometheus-client-mmap.gemspec', __FILE__))
+gemspec = Gem::Specification.load(File.expand_path('../prometheus-client-mmap.gemspec', __FILE__))
 
-
-Gem::PackageTask.new(gemspec) do |pkg|
-
-end
-
+Gem::PackageTask.new(gemspec)
 Rake::ExtensionTask.new('fast_mmaped_file', gemspec)
