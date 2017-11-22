@@ -12,7 +12,7 @@ VALUE MMAPED_FILE = Qnil;
 #define START_POSITION 8
 #define INITIAL_SIZE (2 * sizeof(int32_t))
 
-int open_and_extend_file(mm_ipc *i_mm, size_t len){
+int open_and_extend_file(mm_ipc *i_mm, size_t len) {
     int fd;
 
     if ((fd = open(i_mm->t->path, i_mm->t->smode)) == -1) {
@@ -32,7 +32,7 @@ int open_and_extend_file(mm_ipc *i_mm, size_t len){
     return fd;
 }
 
-void expand(mm_ipc *i_mm, size_t len){
+void expand(mm_ipc *i_mm, size_t len) {
     if (len < i_mm->t->len) {
         rb_raise(rb_eArgError, "Can't reduce the size of mmap");
     }
@@ -61,7 +61,7 @@ void expand(mm_ipc *i_mm, size_t len){
     i_mm->t->real = len;
 }
 
-inline uint32_t padding_length(uint32_t key_length){
+inline uint32_t padding_length(uint32_t key_length) {
     return 8 - (key_length + 4) % 8; // padding | 8 byte aligned
 }
 
@@ -83,9 +83,8 @@ void save_entry(mm_ipc *i_mm, uint32_t offset, VALUE key, VALUE value){
     memcpy(pos, &val, sizeof(double));
 }
 
-inline uint32_t load_used(mm_ipc *i_mm){
-    uint32_t used = 0;
-    memcpy(&used, (char *)i_mm->t->addr, sizeof(uint32_t));
+inline uint32_t load_used(mm_ipc *i_mm) {
+    uint32_t used = *((uint32_t *)i_mm->t->addr);
 
     if (used == 0){
         used = START_POSITION;
@@ -93,8 +92,29 @@ inline uint32_t load_used(mm_ipc *i_mm){
     return used;
 }
 
-inline void save_used(mm_ipc *i_mm, uint32_t used){
-    memcpy((char *)i_mm->t->addr, &used, sizeof(uint32_t));
+inline void save_used(mm_ipc *i_mm, uint32_t used) {
+    *((uint32_t *)i_mm->t->addr) = used;
+}
+
+VALUE method_load_used(VALUE self) {
+    mm_ipc *i_mm;
+
+    GET_MMAP(self, i_mm, MM_MODIFY);
+    return UINT2NUM(load_used(i_mm));
+}
+
+VALUE method_save_used(VALUE self, VALUE value) {
+	Check_Type(value, T_FIXNUM);
+    mm_ipc *i_mm;
+
+    GET_MMAP(self, i_mm, MM_MODIFY);
+
+    if (i_mm->t->len < INITIAL_SIZE) {
+        expand(i_mm, INITIAL_SIZE);
+    }
+
+    save_used(i_mm, NUM2UINT(value));
+    return value;
 }
 
 VALUE method_add_entry(VALUE self, VALUE positions, VALUE key, VALUE value) {
@@ -107,17 +127,13 @@ VALUE method_add_entry(VALUE self, VALUE positions, VALUE key, VALUE value) {
     }
 
     mm_ipc *i_mm;
-    GetMmap(self, i_mm, MM_MODIFY);
+    GET_MMAP(self, i_mm, MM_MODIFY);
 
-    if ((i_mm->t->len) < INITIAL_SIZE) {
-        expand(i_mm, INITIAL_SIZE);
-    }
-
-    if (i_mm->t->flag & MM_FROZEN){
+    if (i_mm->t->flag & MM_FROZEN) {
         rb_error_frozen("mmap");
     }
 
-    if (RSTRING_LEN(key) > UINT32_MAX){
+    if (RSTRING_LEN(key) > UINT32_MAX) {
         rb_raise(rb_eArgError, "string length gt %u", UINT32_MAX);
     }
 
@@ -137,7 +153,7 @@ VALUE method_add_entry(VALUE self, VALUE positions, VALUE key, VALUE value) {
 
 VALUE method_get_double(VALUE self, VALUE index) {
     mm_ipc *i_mm;
-    GetMmap(self, i_mm, MM_MODIFY);
+    GET_MMAP(self, i_mm, MM_MODIFY);
 
     Check_Type(index, T_FIXNUM);
     size_t idx = NUM2UINT(index);
@@ -155,5 +171,7 @@ VALUE method_get_double(VALUE self, VALUE index) {
 void Init_fast_mmaped_file() {
     MMAPED_FILE = rb_define_module("FastMmapedFile");
     rb_define_method(MMAPED_FILE, "get_double", method_get_double, 1);
+    rb_define_method(MMAPED_FILE, "used", method_load_used, 0);
+    rb_define_method(MMAPED_FILE, "used=", method_save_used, 1);
     rb_define_method(MMAPED_FILE, "add_entry", method_add_entry, 3);
 }
