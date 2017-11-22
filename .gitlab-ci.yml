@@ -7,13 +7,22 @@
   artifacts:
     paths:
       - coverage/
+.fuzz-job: &fuzz-job
+  image: $CI_JOB_NAME
+  variables:
+    prometheus_multiproc_dir: tmp/
+  script:
+    - fuzzbert fuzz/**/fuzz_*.rb --handler VerboseHandler --limit 100000
 
 ruby:2.2:
   <<: *test-job
+  <<: *fuzz-job
 ruby:2.3:
   <<: *test-job
+  <<: *fuzz-job
 ruby:2.4:
   <<: *test-job
+  <<: *fuzz-job
 
 cache:
   paths:

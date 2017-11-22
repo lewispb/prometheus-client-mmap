@@ -69,7 +69,7 @@ void save_entry(mm_ipc *i_mm, uint32_t offset, VALUE key, VALUE value){
 }
 
 inline uint32_t load_used(mm_ipc *i_mm){
-    uint32_t used=0;
+    uint32_t used = 0;
     memcpy(&used, (char *)i_mm->t->addr, sizeof(uint32_t));
 
     if (used == 0){
