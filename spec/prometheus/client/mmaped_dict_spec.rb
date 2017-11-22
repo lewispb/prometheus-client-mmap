@@ -79,8 +79,6 @@ describe Prometheus::Client::MmapedDict do
       # +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
       # |  K2 Value   |
       # +-+-+-+-+-+-+-+
-      #
-      # because the implementation doesn't take into account the starting bit.
       expect(positions).to eq({ 'foo' => 16, 'bar' => 32 })
     end
 
