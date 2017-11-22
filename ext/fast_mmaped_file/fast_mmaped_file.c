@@ -12,31 +12,46 @@ VALUE MMAPED_FILE = Qnil;
 #define START_POSITION 8
 #define INITIAL_SIZE (2 * sizeof(int32_t))
 
-void expand(mm_ipc *i_mm, size_t len){
+int open_and_extend_file(mm_ipc *i_mm, size_t len){
     int fd;
-    if (munmap(i_mm->t->addr, i_mm->t->len)) {
-        rb_raise(rb_eArgError, "munmap failed");
-    }
+
     if ((fd = open(i_mm->t->path, i_mm->t->smode)) == -1) {
         rb_raise(rb_eArgError, "Can't open %s", i_mm->t->path);
     }
 
+    if (lseek(fd, len - i_mm->t->len - 1, SEEK_END) == -1) {
+        close(fd);
+        rb_raise(rb_eIOError, "Can't lseek %lu", len - i_mm->t->len - 1);
+    }
+
+    if (write(fd, "\000", 1) != 1) {
+        close(fd);
+        rb_raise(rb_eIOError, "Can't extend %s", i_mm->t->path);
+    }
+
+    return fd;
+}
+
+void expand(mm_ipc *i_mm, size_t len){
     if (len < i_mm->t->len) {
         rb_raise(rb_eArgError, "Can't reduce the size of mmap");
     }
 
-    if (lseek(fd, len - i_mm->t->len - 1, SEEK_END) == -1) {
-        rb_raise(rb_eIOError, "Can't lseek %lu", len - i_mm->t->len - 1);
+    if (munmap(i_mm->t->addr, i_mm->t->len)) {
+        rb_raise(rb_eArgError, "munmap failed");
     }
-    if (write(fd, "\000", 1) != 1) {
-        rb_raise(rb_eIOError, "Can't extend %s", i_mm->t->path);
-    }
+
+    int fd = open_and_extend_file(i_mm, len);
 
     i_mm->t->addr = mmap(0, len, i_mm->t->pmode, i_mm->t->vscope, fd, i_mm->t->offset);
-    close(fd);
 
     if (i_mm->t->addr == MAP_FAILED) {
+        close(fd);
         rb_raise(rb_eArgError, "mmap failed");
+    }
+
+    if (close(fd) == -1){
+        rb_raise(rb_eArgError, "Can't close %s", i_mm->t->path);
     }
 
     if ((i_mm->t->flag & MM_LOCK) && mlock(i_mm->t->addr, len) == -1) {
