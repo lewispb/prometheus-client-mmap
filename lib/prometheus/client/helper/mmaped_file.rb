@@ -7,8 +7,9 @@ module Prometheus
   module Client
     module Helper
       class MmapedFile < Mmap
-        include FastMmapedFile
         include EntryParser
+        include FastMmapedFile
+
         attr_reader :filepath, :size
 
         def initialize(filepath, mode = 'r', protection = Mmap::MAP_SHARED, options = {})
@@ -20,10 +21,6 @@ module Prometheus
           end
 
           super(filepath, mode, protection, options)
-        end
-
-        def used=(value)
-          self[0..3] = [value].pack('l')
         end
 
         def close

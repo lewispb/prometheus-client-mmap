@@ -19,8 +19,6 @@ OptionParser.new do |opts|
     options[:profile] = v
   end
 
-  opts.on('a')
-
   opts.on_tail('-h', '--help', 'Show this message') do
     puts opts
     exit
@@ -33,9 +31,8 @@ class Object
   end
 end
 
-$as_text = false
 
-# Output most closely resembling binary file contents
+# Output closely resembling binary file contents
 # best used with `jq`
 def to_json(files)
   files.map { |f| Prometheus::Client::Helper::PlainFile.new(f) }

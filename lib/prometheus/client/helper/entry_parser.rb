@@ -82,7 +82,7 @@ module Prometheus
             end
           end
 
-          result.reject { |e| e.nil? } if ignore_errors
+          metrics.reject!(&:nil?) if ignore_errors
           result
         end
 
@@ -90,8 +90,9 @@ module Prometheus
           parsed_entries(ignore_errors).each do |key, value|
             begin
               metric_name, name, labelnames, labelvalues = JsonParser.load(key)
-              labelnames = [] unless labelnames
-              labelvalues = [] unless labelvalues
+              labelnames ||= []
+              labelvalues ||= []
+
               metric = metrics.fetch(metric_name,
                                      metric_name: metric_name,
                                      help: 'Multiprocess metric',
@@ -111,7 +112,7 @@ module Prometheus
             end
           end
 
-          metrics.reject { |e| e.nil? } if ignore_errors
+          metrics.reject!(&:nil?) if ignore_errors
           metrics
         end
 
