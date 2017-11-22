@@ -102,8 +102,7 @@ module Prometheus
                                      metric_name: metric_name,
                                      help: 'Multiprocess metric',
                                      type: type,
-                                     samples: []
-              )
+                                     samples: [])
               if type == :gauge
                 metric[:multiprocess_mode] = multiprocess_mode
                 metric[:samples] += [[name, labelnames.zip(labelvalues) + [['pid', pid]], value]]
@@ -112,6 +111,7 @@ module Prometheus
                 metric[:samples] += [[name, labelnames.zip(labelvalues), value]]
               end
               metrics[metric_name] = metric
+
             rescue JSON::ParserError => e
               raise ParsingError(e) unless ignore_errors
             end

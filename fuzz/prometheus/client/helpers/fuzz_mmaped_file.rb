@@ -25,7 +25,6 @@ module MmapedFileHelper
 
     f.add_entry(positions, 'key2', 0.2)
     assert_equals(f.get_double(positions['key2']), 0.2)
-
   rescue Prometheus::Client::Helper::EntryParser::ParsingError
   ensure
     f.close

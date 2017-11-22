@@ -50,7 +50,7 @@ void expand(mm_ipc *i_mm, size_t len) {
         rb_raise(rb_eArgError, "mmap failed");
     }
 
-    if (close(fd) == -1){
+    if (close(fd) == -1) {
         rb_raise(rb_eArgError, "Can't close %s", i_mm->t->path);
     }
 
@@ -86,7 +86,7 @@ void save_entry(mm_ipc *i_mm, uint32_t offset, VALUE key, VALUE value){
 inline uint32_t load_used(mm_ipc *i_mm) {
     uint32_t used = *((uint32_t *)i_mm->t->addr);
 
-    if (used == 0){
+    if (used == 0) {
         used = START_POSITION;
     }
     return used;
@@ -104,7 +104,7 @@ VALUE method_load_used(VALUE self) {
 }
 
 VALUE method_save_used(VALUE self, VALUE value) {
-	Check_Type(value, T_FIXNUM);
+    Check_Type(value, T_FIXNUM);
     mm_ipc *i_mm;
 
     GET_MMAP(self, i_mm, MM_MODIFY);

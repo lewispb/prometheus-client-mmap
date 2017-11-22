@@ -15,7 +15,6 @@ module Prometheus
 
         class << self
           def marshal(registry)
-
             metrics = registry.metrics.map do |metric|
               samples = metric.values.flat_map do |label_set, value|
                 representation(metric, label_set, value)
@@ -40,6 +39,7 @@ module Prometheus
             Dir.glob(File.join(path, '*.db')).sort.each do |f|
               Helper::PlainFile.new(f).to_metrics(metrics)
             end
+
             metrics
           end
 
