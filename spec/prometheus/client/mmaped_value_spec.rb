@@ -104,6 +104,7 @@ describe Prometheus::Client::MmapedValue, :temp_metrics_dir do
         end
 
         it 'reinitialize restores all used file references and resets data' do
+          described_class.new(:gauge, :gauge, 'gauge', {}, :all)
           described_class.reinitialize_on_pid_change
 
           expect(described_class.class_variable_get(:@@files)).to have_key('counter')
