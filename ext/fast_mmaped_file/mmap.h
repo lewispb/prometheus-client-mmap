@@ -45,7 +45,7 @@ typedef struct {
 } mm_ipc;
 
 
-#define GetMmap(obj, i_mm, t_modify)                             \
+#define GET_MMAP(obj, i_mm, t_modify)                             \
     Data_Get_Struct(obj, mm_ipc, i_mm);                          \
     if (!i_mm->t->path) {                                        \
         rb_raise(rb_eIOError, "unmapped file");                  \
@@ -53,6 +53,5 @@ typedef struct {
     if ((t_modify & MM_MODIFY) && (i_mm->t->flag & MM_FROZEN)) { \
         rb_error_frozen("mmap");                                 \
     }
-
 
 #endif
