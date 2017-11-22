@@ -62,7 +62,7 @@ void expand(mm_ipc *i_mm, size_t len) {
 }
 
 inline uint32_t padding_length(uint32_t key_length) {
-    return 8 - (key_length + 4) % 8; // padding | 8 byte aligned
+    return 8 - (size_of(uint32_t) + key_length) % 8; // padding | 8 byte aligned
 }
 
 void save_entry(mm_ipc *i_mm, uint32_t offset, VALUE key, VALUE value){

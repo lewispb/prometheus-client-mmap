@@ -3,6 +3,7 @@ require 'prometheus/client/helper/entry_parser'
 module Prometheus
   module Client
     module Helper
+      # Parses DB files without using mmap
       class PlainFile
         include EntryParser
         attr_reader :filepath

@@ -137,7 +137,6 @@ module Prometheus
 
       def write_value(key, val)
         @file.write_value(key, val)
-
       rescue StandardError => e
         Prometheus::Client.logger.warn("writing value to #{@file.path} failed with #{e}")
         Prometheus::Client.logger.debug(e.backtrace.join("\n"))

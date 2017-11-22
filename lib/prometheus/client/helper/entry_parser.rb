@@ -6,8 +6,11 @@ module Prometheus
       module EntryParser
         class ParsingError < RuntimeError;
         end
+
         MINIMUM_SIZE = 8
         START_POSITION = 8
+        VALUE_BYTES = 8
+        ENCODED_LENGTH_BYTES = 4
 
         def used
           slice(0..3).unpack('l')[0]
@@ -57,16 +60,18 @@ module Prometheus
                 next
               end
 
-              padding_len = 8 - (encoded_len + 4) % 8
-              value_offset = 4 + encoded_len + padding_len
+              entry_len = ENCODED_LENGTH_BYTES + encoded_len
+              padding_len = 8 - entry_len % 8
+
+              value_offset = entry_len + padding_len # align to 8 bytes
               pos += value_offset
 
-              if value_offset > 0 && (pos + 8) < size # if positions are safe
+              if value_offset > 0 && (pos + VALUE_BYTES) < size # if positions are safe
                 yielder.yield data, encoded_len, value_offset, pos
               else
                 raise ParsingError, "data slice is nil at pos #{pos}" unless ignore_errors
               end
-              pos += 8
+              pos += VALUE_BYTES
             end
           end
         end
