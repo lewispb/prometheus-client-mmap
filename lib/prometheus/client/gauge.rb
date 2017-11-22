@@ -27,6 +27,10 @@ module Prometheus
       def set(labels, value)
         @values[label_set_for(labels)].set(value)
       end
+
+      def increment(labels, value)
+        @values[label_set_for(labels)].increment(value)
+      end
     end
   end
 end
