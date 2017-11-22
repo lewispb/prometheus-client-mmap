@@ -6,6 +6,40 @@ describe Prometheus::Client::MmapedValue, :temp_metrics_dir do
     allow(Prometheus::Client.configuration).to receive(:multiprocess_files_dir).and_return(temp_metrics_dir)
   end
 
+  describe '.reset_and_reinitialize' do
+    let(:counter) { described_class.new(:counter, :counter, 'counter', {}) }
+
+    before do
+      counter.increment(1)
+    end
+
+    it 'calls reinitialize on the counter' do
+      expect(counter).to receive(:unsafe_reinitialize_file).with(false).and_call_original
+
+      described_class.reset_and_reinitialize
+    end
+
+    context 'when metrics folder changes' do
+      around do |example|
+        Dir.mktmpdir('temp_metrics_dir') do |path|
+          @tmp_path = path
+
+          example.run
+        end
+      end
+
+      before do
+        allow(Prometheus::Client.configuration).to receive(:multiprocess_files_dir).and_return(@tmp_path)
+      end
+
+      it 'resets the counter to zero' do
+        expect(counter).to receive(:unsafe_reinitialize_file).with(false).and_call_original
+
+        expect { described_class.reset_and_reinitialize }.to(change { counter.get }.from(1).to(0))
+      end
+    end
+  end
+
   describe '#initialize' do
     let(:pid) { 1234 }
     before do
