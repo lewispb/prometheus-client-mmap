@@ -1,4 +1,5 @@
 require 'prometheus/client/helper/mmaped_file'
+require 'prometheus/client/helper/plain_file'
 require 'prometheus/client'
 
 module Prometheus
@@ -14,16 +15,20 @@ module Prometheus
     # size of the next field, a utf-8 encoded string key, padding to an 8 byte
     # alignment, and then a 8 byte float which is the value.
     class MmapedDict
-      MINIMUM_SIZE = 8
       attr_reader :m, :used, :positions
+
+      def self.read_all_values(f)
+        Helper::PlainFile.new(f).entries.map do |data, encoded_len, value_offset, _|
+          encoded, value = data.unpack(format('@4A%d@%dd', encoded_len, value_offset))
+          [encoded, value]
+        end
+      end
 
       def initialize(m)
         @mutex = Mutex.new
 
         @m = m
         # @m.mlock # TODO: Ensure memory is locked to RAM
-
-        @used = @m.used
 
         @positions = {}
         read_all_positions.each do |key, pos|
@@ -33,41 +38,25 @@ module Prometheus
         raise ParsingError, "exception #{e} while processing metrics file #{path}"
       end
 
-      # Yield (key, value). No locking is performed.
-      def self.read_all_values(f)
-        m = Helper::MmapedFile.open(f)
-
-        m.entries.map do |data, encoded_len, value_offset, _|
-          encoded, value = data.unpack(format('@4A%d@%dd', encoded_len, value_offset))
-          [encoded, value]
-        end
-      ensure
-        m.munmap
-      end
-
       def read_value(key)
-        @mutex.synchronize do
-          init_value(key) unless @positions.key?(key)
-        end
-        pos = @positions[key]
-        # We assume that reading from an 8 byte aligned value is atomic.
-        @m[pos..pos + 7].unpack('d')[0]
+        pos = @m.add_entry(@positions, key, 0.0)
+
+        @m.get_double(pos)
       end
 
       def write_value(key, value)
-        @mutex.synchronize do
-          init_value(key) unless @positions.key?(key)
-        end
-        pos = @positions[key]
-        # We assume that writing to an 8 byte aligned value is atomic.
+        pos = @m.add_entry(@positions, key, 0.0)
+
+        # pos = @positions[key]
         @m[pos..pos + 7] = [value].pack('d')
       end
 
       def path
-        @m.filepath unless @m.nil?
+        @m.filepath if @m
       end
 
       def close
+        @m.sync
         @m.close
       rescue TypeError => e
         Prometheus::Client.logger.warn("munmap raised error #{e}")
@@ -75,14 +64,8 @@ module Prometheus
 
       private
 
-      # Initialize a value. Lock must be held by caller.
       def init_value(key)
-        @m.add_entry(key, 0.0)
-
-        # Update how much space we've used.
-        @used = @m.used
-
-        @positions[key] = @used - 8
+        @m.add_entry(@positions, key, 0.0)
       end
 
       # Yield (key, pos). No locking is performed.

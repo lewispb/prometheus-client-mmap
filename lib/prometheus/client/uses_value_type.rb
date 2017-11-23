@@ -12,6 +12,7 @@ module Prometheus
         value_class.new(type, metric_name, name, labels, *args)
       rescue StandardError => e
         Prometheus::Client.logger.info("error #{e} while creating instance of #{value_class} defaulting to SimpleValue")
+        Prometheus::Client.logger.debug("error #{e} backtrace #{e.backtrace.join("\n")}")
         Prometheus::Client::SimpleValue.new(type, metric_name, name, labels)
       end
     end

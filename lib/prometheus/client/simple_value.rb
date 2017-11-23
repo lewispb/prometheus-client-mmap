@@ -4,8 +4,8 @@ require 'mmap'
 module Prometheus
   module Client
     class SimpleValue
-      def initialize(type, metric_name, name, labels, value = 0.0)
-        @value = value
+      def initialize(_type, _metric_name, _name, _labels, *_args)
+        @value = 0.0
       end
 
       def set(value)

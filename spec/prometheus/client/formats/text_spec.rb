@@ -70,7 +70,8 @@ describe Prometheus::Client::Formats::Text do
       ]
       metrics.each do |m|
         m.values.each do |k, v|
-          m.values[k] = value_class.new(m.type, m.name, m.name, k, v)
+          m.values[k] = value_class.new(m.type, m.name, m.name, k)
+          m.values[k].set(v)
         end
       end
       double(metrics: metrics)

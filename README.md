@@ -10,7 +10,7 @@ through a HTTP interface. Intended to be used together with a
 
 [![Gem Version][4]](http://badge.fury.io/rb/prometheus-client-mmap)
 [![Build Status][3]](https://gitlab.com/gitlab-org/prometheus-client-mmap/commits/master)
-[![Dependency Status][5]](https://gemnasium.com/prometheus/client_ruby)
+[![Dependency Status][5]](https://gemnasium.com/prometheus/prometheus-client-mmap)
 
 ## Usage
 
@@ -183,6 +183,23 @@ To use it add this line to your `configure` block:
 
 ```ruby
   config.pid_provider = Prometheus::Client::Support::Unicorn.method(:worker_pid_provider)
+```
+
+## Tools
+ 
+###`bin/parse`
+
+This command can be used to parse metric files located on the filesystem just like a metric exporter would.
+It outputs either `json` formatted raw data or digested data in prometheus `text` format.
+
+#### Usage:
+
+```bash
+$ ./bin/parse -h
+Usage: parse [options] files...
+    -t, --to-prometheus-text         format output using Prometheus text formatter
+    -p, --profile                    enable profiling
+    -h, --help                       Show this message
 ```
 
 ## Tests

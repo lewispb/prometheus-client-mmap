@@ -3,7 +3,7 @@
   variables:
     prometheus_multiproc_dir: tmp/
   script:
-    - rspec # prevent us from pushing to coveralls
+    - rake spec
   artifacts:
     paths:
       - coverage/
@@ -15,6 +15,13 @@ ruby:2.3:
 ruby:2.4:
   <<: *test-job
 
+fuzzbert:
+  image: ruby:2.4
+  variables:
+    prometheus_multiproc_dir: tmp/
+  script:
+    - fuzzbert fuzz/**/fuzz_*.rb --handler VerboseHandler --limit 100000
+
 cache:
   paths:
     - vendor/ruby
@@ -23,6 +30,8 @@ before_script:
   - ruby -v
   - gem install bundler --no-ri --no-rdoc
   - bundle install -j $(nproc) --path vendor
+  - gcc --version
+  - rake compile
 
 pages:
   stage: deploy

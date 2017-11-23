@@ -2,6 +2,7 @@ AllCops:
     TargetRubyVersion: 2.2
     Exclude:
       - lib/prometheus/client/version.rb
+      - tmp
 
 AlignHash:
     EnforcedHashRocketStyle: table

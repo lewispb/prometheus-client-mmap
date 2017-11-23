@@ -1,5 +1,5 @@
-# encoding: UTF-8
 require 'prometheus/client/counter'
+require 'prometheus/client'
 require 'examples/metric_example'
 
 describe Prometheus::Client::Counter do
