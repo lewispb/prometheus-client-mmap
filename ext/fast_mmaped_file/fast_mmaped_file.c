@@ -193,7 +193,13 @@ VALUE token_to_s(char* json, jsmntok_t *t){
     }
 }
 
-VALUE fast_json_parse(char* json, size_t json_size){
+typedef struct {
+    VALUE name;
+    VALUE metric;
+    VALUE labels;
+} parsed_entries;
+
+parsed_entries fast_json_parse(char* json, size_t json_size){
     jsmn_parser parser;
     jsmn_init(&parser);
 
@@ -201,7 +207,7 @@ VALUE fast_json_parse(char* json, size_t json_size){
     int r = jsmn_parse(&parser, json, json_size, t, sizeof(t)/sizeof(t[0]));
 
     if (r < 3) {
-        return Qnil;
+        return (parsed_entries){}; //TODO: better handle this case
     }
 
     VALUE labels = rb_hash_new();
@@ -220,14 +226,7 @@ VALUE fast_json_parse(char* json, size_t json_size){
         }
     }
 
-    return rb_ary_new_from_args(3, token_to_s(json, &t[1]), token_to_s(json, &t[2]), labels);
-}
-
-
-VALUE method_fast_json_parse(VALUE UNUSED(self), VALUE source){
-    Check_Type(source, T_STRING);
-
-    return fast_json_parse(StringValuePtr(source), RSTRING_LEN(source));
+    return (parsed_entries) { .name = token_to_s(json, &t[1]), .metric = token_to_s(json, &t[2]), .labels = labels };
 }
 
 VALUE method_fast_entries(VALUE UNUSED(self), VALUE _data){
@@ -253,17 +252,13 @@ VALUE method_fast_entries(VALUE UNUSED(self), VALUE _data){
         }
 
         uint32_t value_offset = encoded_len + padding_length(encoded_len);
-        VALUE metric_name_labels = fast_json_parse(data + pos, encoded_len);
+        parsed_entries en = fast_json_parse(data + pos, encoded_len);
 
         double value;
         pos += value_offset;
         memcpy(&value, data + pos, sizeof(double));
 
-        rb_yield_values(4, rb_ary_entry(metric_name_labels, 0),
-         rb_ary_entry(metric_name_labels, 1),
-         rb_ary_entry(metric_name_labels, 2),
-         DBL2NUM(value)
-         );
+        rb_yield_values(4, en.name, en.metric, en.labels, DBL2NUM(value));
 
         pos += sizeof(double);
     }
@@ -274,7 +269,6 @@ VALUE method_fast_entries(VALUE UNUSED(self), VALUE _data){
 void Init_fast_mmaped_file() {
 
     MMAPED_FILE = rb_define_module("FastMmapedFile");
-    rb_define_singleton_method(MMAPED_FILE, "fast_json_parse", method_fast_json_parse, 1);
     rb_define_singleton_method(MMAPED_FILE, "fast_entries", method_fast_entries, 1);
 
     rb_define_method(MMAPED_FILE, "get_double", method_get_double, 1);
