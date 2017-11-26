@@ -266,6 +266,151 @@ VALUE method_fast_entries(VALUE UNUSED(self), VALUE _data){
     return Qnil;
 }
 
+#include <hashmap.h>
+
+
+typedef struct {
+    jsmntok_t metric_name;
+    char *json;
+    size_t json_size;
+    uint32_t pid;
+    double value;
+} entry_struct;
+
+inline entry_struct entry_new(char* json, size_t json_size, double value, uint32_t pid){
+    jsmn_parser parser;
+    jsmn_init(&parser);
+
+    jsmntok_t t[2];
+    int r = jsmn_parse(&parser, json, json_size, t, 2);
+
+    if (r < 1) {
+        return (entry_struct){}; //TODO: better handle this case
+    }
+
+    return (entry_struct) { .metric_name = t[1], .json = json, .json_size = json_size, .pid = pid, .value = value };
+}
+
+
+HASHMAP_FUNCS_CREATE(entry, const entry_struct, entry_struct)
+
+
+size_t hashmap_hash_entry(const entry_struct *entry){
+	size_t hash = entry->pid;
+
+	for (size_t i = 0; i < entry->json_size; i++) {
+		hash += *(const char *)(entry->json + i);
+		hash += (hash << 10);
+		hash ^= (hash >> 6);
+	}
+	hash += (hash << 3);
+	hash ^= (hash >> 11);
+	hash += (hash << 15);
+	return hash;
+}
+
+
+int hashmap_compare_entry(const entry_struct *a, const entry_struct *b)
+{
+    if (a->json_size != b->json_size){
+        return 0;
+    }
+
+    if (a->pid != b->pid){
+        return 0;
+    }
+
+	return strncmp(a->json, b->json, a->json_size);
+}
+
+typedef struct {
+    char *data;
+    uint64_t length;
+    uint32_t used;
+} source_struct;
+
+
+source_struct to_source(VALUE _data){
+    char *data = StringValuePtr(_data);
+    uint64_t data_len = RSTRING_LEN(_data);
+
+    uint32_t used = 0;
+    if (data_len > sizeof(uint32_t)) {
+        memcpy(&used, data, sizeof(uint32_t));
+    }
+
+    return (source_struct) { .data = data, .length = data_len, .used = used };
+}
+
+
+entry_struct *entry_alloc_func(const entry_struct *entry){
+    entry_struct *copied = (entry_struct *)malloc(sizeof(entry_struct)); //TODO: check malloc
+
+    memcpy(copied, entry, sizeof(entry_struct));
+    return (void *)copied;
+}
+
+void entry_free_func(void *key){
+    free(key); // TODO: free stuff
+}
+
+void merge_entry(entry_struct *found, const entry_struct *entry){
+    found->value += entry->value; //TODO: merge stuff
+}
+
+void process_entry(struct hashmap *map, const entry_struct *entry){
+    entry_struct *found = entry_hashmap_get(map, entry);
+    if (found){
+        merge_entry(found, entry);
+    } else {
+        entry_struct *copy = entry_alloc_func(entry);
+        entry_hashmap_put(map, copy, copy);
+    }
+}
+
+VALUE method_to_metrics(VALUE UNUSED(self), VALUE _data){
+    Check_Type(_data, T_STRING);
+
+    source_struct source = to_source(_data);
+
+    uint32_t pos = START_POSITION;
+    struct hashmap map;
+
+
+    hashmap_init(&map, (size_t (*)(const void *))hashmap_hash_entry, (int (*)(const void *, const void *))hashmap_compare_entry, 1000);
+
+
+    while (pos < source.used && (pos + 2*sizeof(uint32_t)) < source.length) {
+        uint32_t encoded_len, first_bytes;
+        memcpy(&encoded_len, source.data + pos, sizeof(uint32_t));
+        pos += sizeof(uint32_t);
+
+        memcpy(&first_bytes, source.data + pos, sizeof(uint32_t));
+        if (encoded_len == 0 || first_bytes == 0){
+            pos += 8;
+            continue; // do not parse empty data
+        }
+
+        uint32_t value_offset = encoded_len + padding_length(encoded_len);
+        pos += value_offset;
+
+        entry_struct entry = entry_new(source.data + pos, encoded_len, 0, 0.0);
+
+        memcpy(&entry.value, source.data + pos, sizeof(double)); //too
+
+        process_entry(&map, &entry);
+
+        pos += sizeof(double);
+    }
+
+    hashmap_destroy(&map);
+    return Qnil;
+}
+
+
+
+
+
 void Init_fast_mmaped_file() {
 
     MMAPED_FILE = rb_define_module("FastMmapedFile");
