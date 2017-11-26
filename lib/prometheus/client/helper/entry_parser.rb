@@ -102,14 +102,12 @@ module Prometheus
                                      metric_name: metric_name,
                                      help: 'Multiprocess metric',
                                      type: type,
-                                     samples: [])
+                                     samples: {})
               if type == :gauge
                 metric[:multiprocess_mode] = multiprocess_mode
-                merge_samples(name, labels, value, metric[:samples])
-              else
-                merge_samples(name, labels, value, metric[:samples])
-                # The duplicates and labels are fixed in the next for.
               end
+
+              merge_samples(name, labels, value, metric[:samples])
               metrics[metric_name] = metric
             rescue JSON::ParserError => e
               raise ParsingError(e) unless ignore_errors
