@@ -110,7 +110,7 @@ module Prometheus
               merge_samples(name, labels, value, metric[:samples])
               metrics[metric_name] = metric
             rescue JSON::ParserError => e
-              raise ParsingError(e) unless ignore_errors
+              raise ParsingError, e unless ignore_errors
             end
           end
 
