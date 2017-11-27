@@ -44,9 +44,12 @@ end
 
 def to_prom_text(files)
   files.map {|f| Prometheus::Client::Helper::PlainFile.new(f) }
-    .each_with_object({}) { |f, metrics| f.to_metrics(metrics, true) }
-    .transform(&Prometheus::Client::Helper::MetricsProcessing.method(:merge_metrics))
-    .transform(&Prometheus::Client::Helper::MetricsRepresentation.method(:to_text))
+    .map {|f| [f.data, f.multiprocess_mode.to_sym, f.type.to_sym]}
+    .transform { |files|
+      FastMmapedFile.to_metrics(files.to_a)
+    }
+    # .transform(&Prometheus::Client::Helper::MetricsProcessing.method(:merge_metrics))
+    # .transform(&Prometheus::Client::Helper::MetricsRepresentation.method(:to_text))
 end
 
 def fast_entries_to_json(entries)

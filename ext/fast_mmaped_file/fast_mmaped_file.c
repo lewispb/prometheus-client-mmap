@@ -229,6 +229,9 @@ parsed_entries fast_json_parse(char* json, size_t json_size){
     return (parsed_entries) { .name = token_to_s(json, &t[1]), .metric = token_to_s(json, &t[2]), .labels = labels };
 }
 
+
+
+
 VALUE method_fast_entries(VALUE UNUSED(self), VALUE _data){
     Check_Type(_data, T_STRING);
 
@@ -354,30 +357,26 @@ void entry_free_func(void *key){
     free(key); // TODO: free stuff
 }
 
-void merge_entry(entry_struct *found, const entry_struct *entry){
+void merge_entry(entry_struct *found, const entry_struct *entry, ID UNUSED(multiprocess_mode), ID UNUSED(type)){
     found->value += entry->value; //TODO: merge stuff
 }
 
-void process_entry(struct hashmap *map, const entry_struct *entry){
+void process_entry(struct hashmap *map, const entry_struct *entry, ID multiprocess_mode, ID type){
     entry_struct *found = entry_hashmap_get(map, entry);
     if (found){
-        merge_entry(found, entry);
+        merge_entry(found, entry, multiprocess_mode, type);
     } else {
         entry_struct *copy = entry_alloc_func(entry);
         entry_hashmap_put(map, copy, copy);
     }
 }
 
-VALUE method_to_metrics(VALUE UNUSED(self), VALUE _data){
+void to_metrics(struct hashmap *map, VALUE _data, ID multiprocess_mode, ID type){
     Check_Type(_data, T_STRING);
 
     source_struct source = to_source(_data);
 
     uint32_t pos = START_POSITION;
-    struct hashmap map;
-
-
-    hashmap_init(&map, (size_t (*)(const void *))hashmap_hash_entry, (int (*)(const void *, const void *))hashmap_compare_entry, 1000);
 
 
     while (pos < source.used && (pos + 2*sizeof(uint32_t)) < source.length) {
@@ -398,23 +397,34 @@ VALUE method_to_metrics(VALUE UNUSED(self), VALUE _data){
 
         memcpy(&entry.value, source.data + pos, sizeof(double)); //too
 
-        process_entry(&map, &entry);
+        process_entry(map, &entry, multiprocess_mode, type);
 
         pos += sizeof(double);
+    }
+}
+
+VALUE method_to_metrics(VALUE UNUSED(self), VALUE data_list){
+    struct hashmap map;
+    hashmap_init(&map, (size_t (*)(const void *))hashmap_hash_entry, (int (*)(const void *, const void *))hashmap_compare_entry, 1000);
+
+    for(int i =0; i< RARRAY_LEN(data_list); i++){
+        VALUE data_inner = RARRAY_PTR(data_list)[i];
+        VALUE data = RARRAY_PTR(data_inner)[0]; //TODO: handle less than 3 items
+
+        ID multiprocess_mode = rb_sym2id(RARRAY_PTR(data_inner)[1]);
+        ID type = rb_sym2id(RARRAY_PTR(data_inner)[2]);
+        to_metrics(&map, data, multiprocess_mode, type);
     }
 
     hashmap_destroy(&map);
     return Qnil;
 }
 
-
-
-
-
 void Init_fast_mmaped_file() {
 
     MMAPED_FILE = rb_define_module("FastMmapedFile");
     rb_define_singleton_method(MMAPED_FILE, "fast_entries", method_fast_entries, 1);
+    rb_define_singleton_method(MMAPED_FILE, "to_metrics", method_to_metrics, 1);
 
     rb_define_method(MMAPED_FILE, "get_double", method_get_double, 1);
     rb_define_method(MMAPED_FILE, "used", method_load_used, 0);
