@@ -4,7 +4,7 @@
     prometheus_multiproc_dir: tmp/
     BUILDER_IMAGE_REVISION: "0.0.7"
   script:
-    - rake spec
+    - bundle exec rake spec
   artifacts:
     paths:
       - coverage/
@@ -44,7 +44,7 @@ before_script:
   - gem install bundler --no-ri --no-rdoc
   - bundle install -j $(nproc) --path vendor
   - gcc --version
-  - rake compile
+  - bundle exec rake compile
 
 pages:
   stage: deploy
