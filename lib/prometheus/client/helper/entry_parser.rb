@@ -117,7 +117,7 @@ module Prometheus
             end
           end
 
-          metrics.reject!(&:nil?) if ignore_errors
+          metrics.reject! { |e| e.nil? } if ignore_errors
           metrics
         end
 
