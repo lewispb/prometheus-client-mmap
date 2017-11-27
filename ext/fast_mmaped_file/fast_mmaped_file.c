@@ -21,7 +21,7 @@ int open_and_extend_file(mm_ipc *i_mm, size_t len) {
 
     if (lseek(fd, len - i_mm->t->len - 1, SEEK_END) == -1) {
         close(fd);
-        rb_raise(rb_eIOError, "Can't lseek %lu", len - i_mm->t->len - 1);
+        rb_raise(rb_eIOError, "Can't lseek %zu", len - i_mm->t->len - 1);
     }
 
     if (write(fd, "\000", 1) != 1) {
@@ -133,8 +133,8 @@ VALUE method_add_entry(VALUE self, VALUE positions, VALUE key, VALUE value) {
         rb_error_frozen("mmap");
     }
 
-    if (RSTRING_LEN(key) > UINT32_MAX) {
-        rb_raise(rb_eArgError, "string length gt %u", UINT32_MAX);
+    if (RSTRING_LEN(key) > INT32_MAX) {
+        rb_raise(rb_eArgError, "string length gt %d", INT32_MAX);
     }
 
     uint32_t key_length = (uint32_t)RSTRING_LEN(key);
@@ -159,7 +159,7 @@ VALUE method_get_double(VALUE self, VALUE index) {
     size_t idx = NUM2UINT(index);
 
     if ((i_mm->t->real + sizeof(double)) <= idx) {
-        rb_raise(rb_eIndexError, "index %ld out of string", idx);
+        rb_raise(rb_eIndexError, "index %zu out of string", idx);
     }
 
     double tmp;
