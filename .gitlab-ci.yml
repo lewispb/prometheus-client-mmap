@@ -24,10 +24,6 @@ builder:centos_7:
   <<: *test-job
   image: registry.gitlab.com/gitlab-org/gitlab-omnibus-builder:centos_7-${BUILDER_IMAGE_REVISION}
 
-builder:rpi_8:
-  <<: *test-job
-  image: registry.gitlab.com/gitlab-org/gitlab-omnibus-builder:rpi_8-${BUILDER_IMAGE_REVISION}
-
 fuzzbert:
   image: ruby:2.4
   variables:
