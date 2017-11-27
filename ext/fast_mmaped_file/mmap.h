@@ -1,6 +1,8 @@
 #ifndef MMAP_H
 #define MMAP_H
 
+#include <ruby.h>
+
 #define MM_MODIFY 1
 #define MM_ORIGIN 2
 #define MM_CHANGE (MM_MODIFY | 4)
