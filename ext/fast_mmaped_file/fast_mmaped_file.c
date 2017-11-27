@@ -273,33 +273,41 @@ VALUE method_fast_entries(VALUE UNUSED(self), VALUE _data){
 
 
 typedef struct {
-    jsmntok_t metric_name;
     char *json;
     size_t json_size;
-    uint32_t pid;
+    ID multiprocess_mode;
+    ID type;
+    VALUE pid;
     double value;
 } entry_struct;
 
+
+
 inline entry_struct entry_new(char* json, size_t json_size, double value, uint32_t pid){
-    jsmn_parser parser;
-    jsmn_init(&parser);
+//    jsmn_parser parser;
+//    jsmn_init(&parser);
+//
+//    jsmntok_t t[2];
+//    int r = jsmn_parse(&parser, json, json_size, t, 2);
+//
+//    if (r < 1) {
+//        return (entry_struct){}; //TODO: better handle this case
+//    }
 
-    jsmntok_t t[2];
-    int r = jsmn_parse(&parser, json, json_size, t, 2);
-
-    if (r < 1) {
-        return (entry_struct){}; //TODO: better handle this case
-    }
-
-    return (entry_struct) { .metric_name = t[1], .json = json, .json_size = json_size, .pid = pid, .value = value };
+    return (entry_struct) { .json = json, .json_size = json_size, .pid = pid, .value = value };
 }
 
+ID sym_min;
+ID sym_max;
+ID sym_livesum;
+ID sym_gauge;
 
 HASHMAP_FUNCS_CREATE(entry, const entry_struct, entry_struct)
 
 
 size_t hashmap_hash_entry(const entry_struct *entry){
-	size_t hash = entry->pid;
+//	size_t hash = entry->pid;
+	size_t hash = 0;
 
 	for (size_t i = 0; i < entry->json_size; i++) {
 		hash += *(const char *)(entry->json + i);
@@ -312,15 +320,19 @@ size_t hashmap_hash_entry(const entry_struct *entry){
 	return hash;
 }
 
+inline int is_pid_significant(const entry_struct *a){
+    ID mp = a->multiprocess_mode;
+    return !(mp == sym_min || mp == sym_max || mp == sym_livesum);
+}
 
 int hashmap_compare_entry(const entry_struct *a, const entry_struct *b)
 {
     if (a->json_size != b->json_size){
-        return 0;
+        return -1;
     }
 
-    if (a->pid != b->pid){
-        return 0;
+    if (is_pid_significant(a) && (rb_str_equal(a->pid, b->pid) == Qfalse)){ //OPTIONAL TODO: optimize rb out
+        return -1;
     }
 
 	return strncmp(a->json, b->json, a->json_size);
@@ -357,8 +369,36 @@ void entry_free_func(void *key){
     free(key); // TODO: free stuff
 }
 
-void merge_entry(entry_struct *found, const entry_struct *entry, ID UNUSED(multiprocess_mode), ID UNUSED(type)){
-    found->value += entry->value; //TODO: merge stuff
+inline double maxv(double a, double b){
+    if (a > b) {
+        return a;
+    } else {
+        return b;
+    }
+}
+
+inline double minv(double a, double b){
+    if (a < b) {
+        return a;
+    } else {
+        return b;
+    }
+}
+
+void merge_entry(entry_struct *found, const entry_struct *entry, ID multiprocess_mode, ID type){
+    if (type == sym_gauge){
+        if (multiprocess_mode == sym_min){
+            found->value = minv(found->value, entry->value);
+        } else if (multiprocess_mode == sym_max) {
+            found->value = maxv(found->value, entry->value);
+        } else if (multiprocess_mode == sym_livesum) {
+            found->value += entry->value;
+        } else {
+            found->value += entry->value; //TODO: this shouldn't happen
+        }
+    } else {
+        found->value += entry->value;
+    }
 }
 
 void process_entry(struct hashmap *map, const entry_struct *entry, ID multiprocess_mode, ID type){
@@ -371,13 +411,12 @@ void process_entry(struct hashmap *map, const entry_struct *entry, ID multiproce
     }
 }
 
-void to_metrics(struct hashmap *map, VALUE _data, ID multiprocess_mode, ID type){
+void to_metrics(struct hashmap *map, VALUE _data, ID multiprocess_mode, ID type, VALUE pid){
     Check_Type(_data, T_STRING);
 
     source_struct source = to_source(_data);
 
     uint32_t pos = START_POSITION;
-
 
     while (pos < source.used && (pos + 2*sizeof(uint32_t)) < source.length) {
         uint32_t encoded_len, first_bytes;
@@ -390,11 +429,18 @@ void to_metrics(struct hashmap *map, VALUE _data, ID multiprocess_mode, ID type)
             continue; // do not parse empty data
         }
 
-        uint32_t value_offset = encoded_len + padding_length(encoded_len);
-        pos += value_offset;
-
         entry_struct entry = entry_new(source.data + pos, encoded_len, 0, 0.0);
 
+        entry.multiprocess_mode = multiprocess_mode;
+        entry.pid = pid;
+        entry.type = type;
+
+        *(entry.json + encoded_len) = '\0';
+//        printf("%s \n", entry.json);
+//        printf("%d\n", source.used);
+
+        uint32_t value_offset = encoded_len + padding_length(encoded_len);
+        pos += value_offset;
         memcpy(&entry.value, source.data + pos, sizeof(double)); //too
 
         process_entry(map, &entry, multiprocess_mode, type);
@@ -403,24 +449,72 @@ void to_metrics(struct hashmap *map, VALUE _data, ID multiprocess_mode, ID type)
     }
 }
 
+ID sym_pid;
+ID sym_samples;
+ID sym_key_name;
+
 VALUE method_to_metrics(VALUE UNUSED(self), VALUE data_list){
     struct hashmap map;
     hashmap_init(&map, (size_t (*)(const void *))hashmap_hash_entry, (int (*)(const void *, const void *))hashmap_compare_entry, 1000);
 
     for(int i =0; i< RARRAY_LEN(data_list); i++){
         VALUE data_inner = RARRAY_PTR(data_list)[i];
-        VALUE data = RARRAY_PTR(data_inner)[0]; //TODO: handle less than 3 items
+        VALUE data = RARRAY_PTR(data_inner)[0]; //TODO: handle less than 4 items
 
         ID multiprocess_mode = rb_sym2id(RARRAY_PTR(data_inner)[1]);
         ID type = rb_sym2id(RARRAY_PTR(data_inner)[2]);
-        to_metrics(&map, data, multiprocess_mode, type);
+        VALUE pid = RARRAY_PTR(data_inner)[3];
+
+        to_metrics(&map, data, multiprocess_mode, type, pid);
+    }
+//
+    struct hashmap_iter *iter;
+    VALUE rv = rb_hash_new();
+
+    for (iter = hashmap_iter(&map); iter; iter = hashmap_iter_next(&map, iter)) {
+//        printf("%s\n", entry_hashmap_iter_get_key(iter)->json);
+        const entry_struct *entry = entry_hashmap_iter_get_key(iter);
+        parsed_entries pe = fast_json_parse(entry->json, entry->json_size);
+
+        VALUE inner = rb_hash_lookup(rv, pe.name);
+        if (inner == Qnil){
+            inner = rb_hash_new();
+            rb_hash_aset(rv, pe.name, inner);
+            rb_hash_aset(inner, ID2SYM(sym_samples), rb_hash_new());
+        }
+
+        VALUE samples = rb_hash_lookup(inner, ID2SYM(sym_samples));
+
+        rb_hash_aset(pe.labels, ID2SYM(sym_key_name), pe.metric);
+        if (is_pid_significant(entry)){
+            rb_hash_aset(pe.labels, ID2SYM(sym_pid), entry->pid);
+        }
+
+        rb_hash_aset(samples, pe.labels, DBL2NUM(entry->value));
+
+//
+//        if (strncmp("null", json + t[val].start, min(4, t[val].end - t[val].start)) == 0) {
+//            rb_hash_aset(labels, token_to_s(json, &t[key]), Qnil);
+//        } else {
+//            rb_hash_aset(labels, token_to_s(json, &t[key]), token_to_s(json, &t[val]));
+//        }
     }
 
     hashmap_destroy(&map);
-    return Qnil;
+    return rv;
 }
 
+
 void Init_fast_mmaped_file() {
+    sym_gauge = rb_intern("gauge");
+    sym_min = rb_intern("min");
+    sym_max = rb_intern("max");
+    sym_livesum = rb_intern("livesum");
+    sym_pid = rb_intern("pid");
+    sym_samples = rb_intern("samples");
+
+    sym_key_name = rb_intern("__key_name");
+
 
     MMAPED_FILE = rb_define_module("FastMmapedFile");
     rb_define_singleton_method(MMAPED_FILE, "fast_entries", method_fast_entries, 1);

@@ -17,6 +17,7 @@ module Prometheus
           lines = []
 
           metrics.each do |name, metric|
+            # STDERR.puts name, metric
             lines << format(HELP_LINE, name, escape(metric[:help]))
             lines << format(TYPE_LINE, name, metric[:type])
             metric[:samples].each do |labels, value|

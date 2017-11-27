@@ -44,10 +44,11 @@ end
 
 def to_prom_text(files)
   files.map {|f| Prometheus::Client::Helper::PlainFile.new(f) }
-    .map {|f| [f.data, f.multiprocess_mode.to_sym, f.type.to_sym]}
+    .map {|f| [f.data, f.multiprocess_mode.to_sym, f.type.to_sym, f.pid]}
     .transform { |files|
       FastMmapedFile.to_metrics(files.to_a)
     }
+    .transform(&Prometheus::Client::Helper::MetricsRepresentation.method(:to_text))
     # .transform(&Prometheus::Client::Helper::MetricsProcessing.method(:merge_metrics))
     # .transform(&Prometheus::Client::Helper::MetricsRepresentation.method(:to_text))
 end
