@@ -282,6 +282,75 @@ void to_metrics(struct hashmap *map, VALUE _data, ID multiprocess_mode, ID type,
     }
 }
 
+int not_null(const entry_struct *entry, const jsmntok_t *t){
+    return strncmp("null", entry->json + t->start, min(4, t->end - t->start)) != 0;
+}
+
+inline void append_token(VALUE string, const entry_struct *entry, const jsmntok_t *t){
+    rb_str_cat(string, entry->json + t->start, t->end - t->start); //TODO: add token sanity checks
+}
+
+void append_entry(VALUE string, const entry_struct *entry){
+    jsmn_parser parser;
+    jsmn_init(&parser);
+
+    jsmntok_t t[128]; //TODO: document how many labels we can process
+    int r = jsmn_parse(&parser, entry->json, entry->json_size, t, sizeof(t)/sizeof(t[0]));
+
+    if (r < 3) {
+        return; //TODO: better handle this case
+    }
+
+    //TODO: check (r - 4) % 2 == 0
+    int label_cnt = (r-5)/2;
+
+    append_token(string, entry, &t[2]);
+    rb_str_cat(string, "{", 1);
+
+    for(int i = 0; i < label_cnt; i++){
+        int key = 4 + i;
+        int val = 5 + label_cnt + i;
+        //TODO: add type checks
+        rb_str_cat(string, "\"", 1);
+        append_token(string, entry, &t[key]);
+        rb_str_cat(string, "\"=", 2);
+
+        if (not_null(entry, &t[val])){
+            rb_str_cat(string, "\"", 1);
+            append_token(string, entry, &t[val]);
+            rb_str_cat(string, "\"", 1);
+        }
+
+        if (i < label_cnt - 1){
+            rb_str_cat(string, ",", 1);
+        }
+    }
+
+    char value[200];
+    int written = snprintf(value, sizeof(value), "} %g\n", entry->value);
+    rb_str_cat(string, value, written);
+}
+
+void append_entry_head(VALUE string, const entry_struct *entry){
+    static const char help_beg[] = "# HELP ";
+    static const char help_fin[] = " Multiprocess metric\n";
+
+    rb_str_cat(string, help_beg, sizeof(help_beg));
+    rb_str_cat(string, entry->name, entry->name_len);
+    rb_str_cat(string, help_fin, sizeof(help_fin));
+
+    static const char type_beg[] = "# TYPE ";
+//    static const char type_fin[] = " hysterix\n";
+
+    rb_str_cat(string, type_beg, sizeof(type_beg));
+    rb_str_cat(string, entry->name, entry->name_len);
+    rb_str_cat(string, " ", 1);
+    rb_str_cat2(string, rb_id2name(entry->type));
+    rb_str_cat(string, "\n", 1);
+}
+
+
+
 ID sym_pid;
 ID sym_samples;
 ID sym_key_name;
@@ -316,7 +385,6 @@ VALUE method_to_metrics(VALUE UNUSED(self), VALUE data_list){
     entry_struct **list = malloc(list_size);
     memset(list, 0, list_size);
 
-    VALUE rv = rb_ary_new();
 //            *list = (entry_struct *)1;
 
     size_t cnt = 0;
@@ -330,14 +398,22 @@ VALUE method_to_metrics(VALUE UNUSED(self), VALUE data_list){
 
     qsort(list, num, sizeof(entry_struct *), (compare_fn)&entry_lexical_comparator);
 
-//        size_t x =0;
+    VALUE rv = rb_str_new("", 0);
+
+    char *previous_name = NULL;
+    size_t previous_name_len = 0;
+    entry_struct *previous = NULL;
+
     for(size_t i = 0; i < num; i ++){
         entry_struct *entry = list[i];
-//        x += entry->json_size;
-        rb_ary_push(rv, rb_str_new(entry->json, entry->json_size));
-//        break;
-//        rb_ary_push(rv, INT2NUM((*list)->json_size));
-//        rb_ary_push(rv, INT2NUM((size_t)*list));
+        if (!previous_name || strncmp(entry->name, previous_name, min(previous_name_len, entry->name_len)) != 0) {
+            previous_name = entry->name;
+            previous_name_len = entry->name_len;
+            previous = entry;
+            append_entry_head(rv, entry);
+        }
+
+        append_entry(rv, entry);
     }
 
     free(list);
