@@ -24,6 +24,19 @@ builder:centos_7:
   <<: *test-job
   image: registry.gitlab.com/gitlab-org/gitlab-omnibus-builder:centos_7-${BUILDER_IMAGE_REVISION}
 
+32bit/debian:jessie:
+  <<: *test-job
+  before_script:
+    # This image doesn't have a compiler, so hand-install
+    - apt-get update
+    - apt-get install -y build-essential gcc ruby ruby-dev
+    - ruby -v
+    - gem install bundler --no-ri --no-rdoc
+    - export LANG=C.UTF-8
+    - bundle install -j $(nproc) --path vendor
+    - gcc --version
+    - bundle exec rake compile
+
 fuzzbert:
   image: ruby:2.4
   variables:
