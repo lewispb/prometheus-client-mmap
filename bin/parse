@@ -48,7 +48,9 @@ def to_prom_text(files)
     .transform { |files|
       FastMmapedFile.to_metrics(files.to_a)
     }
-    .transform(&Prometheus::Client::Helper::MetricsRepresentation.method(:to_text))
+    # .map { |f| STDERR.puts k: f[1..3]; f }
+
+    # .transform(&Prometheus::Client::Helper::MetricsRepresentation.method(:to_text))
     # .transform(&Prometheus::Client::Helper::MetricsProcessing.method(:merge_metrics))
     # .transform(&Prometheus::Client::Helper::MetricsRepresentation.method(:to_text))
 end

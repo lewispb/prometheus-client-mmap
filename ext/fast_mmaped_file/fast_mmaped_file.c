@@ -60,7 +60,6 @@ parsed_entries fast_json_parse(char* json, size_t json_size){
 
 
 
-
 VALUE method_fast_entries(VALUE UNUSED(self), VALUE _data){
     Check_Type(_data, T_STRING);
 
@@ -107,23 +106,28 @@ typedef struct {
     ID multiprocess_mode;
     ID type;
     VALUE pid;
+    char *name;
+    size_t name_len;
     double value;
 } entry_struct;
 
-
-
 inline entry_struct entry_new(char* json, size_t json_size, double value, uint32_t pid){
-//    jsmn_parser parser;
-//    jsmn_init(&parser);
-//
-//    jsmntok_t t[2];
-//    int r = jsmn_parse(&parser, json, json_size, t, 2);
-//
-//    if (r < 1) {
-//        return (entry_struct){}; //TODO: better handle this case
-//    }
+    return (entry_struct) { .json = json, .json_size = json_size, .pid = pid, .value = value, .name_len = 0 };
+}
 
-    return (entry_struct) { .json = json, .json_size = json_size, .pid = pid, .value = value };
+void add_parsed_name(entry_struct *entry){
+    jsmn_parser parser;
+    jsmn_init(&parser);
+
+    jsmntok_t t[2];
+    int r = jsmn_parse(&parser, entry->json, entry->json_size, t, 2);
+
+    if (r < 1) {
+        //TODO: better handle this case
+    }
+
+    entry->name = entry->json + t[1].start;
+    entry->name_len = t[1].end - t[1].start;
 }
 
 ID sym_min;
@@ -135,7 +139,7 @@ HASHMAP_FUNCS_CREATE(entry, const entry_struct, entry_struct)
 
 
 size_t hashmap_hash_entry(const entry_struct *entry){
-//	size_t hash = entry->pid;
+//	size_t hash = entry->pid; //TODO :too many collisions ?
 	size_t hash = 0;
 
 	for (size_t i = 0; i < entry->json_size; i++) {
@@ -151,7 +155,7 @@ size_t hashmap_hash_entry(const entry_struct *entry){
 
 inline int is_pid_significant(const entry_struct *a){
     ID mp = a->multiprocess_mode;
-    return !(mp == sym_min || mp == sym_max || mp == sym_livesum);
+    return a->type == sym_gauge && !(mp == sym_min || mp == sym_max || mp == sym_livesum);
 }
 
 int hashmap_compare_entry(const entry_struct *a, const entry_struct *b)
@@ -282,6 +286,13 @@ ID sym_pid;
 ID sym_samples;
 ID sym_key_name;
 
+int entry_lexical_comparator(const entry_struct **a, const entry_struct **b){
+    size_t min_length = min((*a)->json_size, (*b)->json_size);
+    return strncmp((*a)->json, (*b)->json, min_length);
+}
+
+typedef int (*compare_fn) (const void *a, const void *b);
+
 VALUE method_to_metrics(VALUE UNUSED(self), VALUE data_list){
     struct hashmap map;
     hashmap_init(&map, (size_t (*)(const void *))hashmap_hash_entry, (int (*)(const void *, const void *))hashmap_compare_entry, 1000);
@@ -298,40 +309,43 @@ VALUE method_to_metrics(VALUE UNUSED(self), VALUE data_list){
     }
 //
     struct hashmap_iter *iter;
-    VALUE rv = rb_hash_new();
 
+    size_t num = hashmap_size(&map);
+
+    size_t list_size = num * sizeof(entry_struct *);
+    entry_struct **list = malloc(list_size);
+    memset(list, 0, list_size);
+
+    VALUE rv = rb_ary_new();
+//            *list = (entry_struct *)1;
+
+    size_t cnt = 0;
     for (iter = hashmap_iter(&map); iter; iter = hashmap_iter_next(&map, iter)) {
-//        printf("%s\n", entry_hashmap_iter_get_key(iter)->json);
-        const entry_struct *entry = entry_hashmap_iter_get_key(iter);
-        parsed_entries pe = fast_json_parse(entry->json, entry->json_size);
+        entry_struct *entry = (entry_struct *)entry_hashmap_iter_get_key(iter);
+        add_parsed_name(entry);
 
-        VALUE inner = rb_hash_lookup(rv, pe.name);
-        if (inner == Qnil){
-            inner = rb_hash_new();
-            rb_hash_aset(rv, pe.name, inner);
-            rb_hash_aset(inner, ID2SYM(sym_samples), rb_hash_new());
-        }
-
-        VALUE samples = rb_hash_lookup(inner, ID2SYM(sym_samples));
-
-        rb_hash_aset(pe.labels, ID2SYM(sym_key_name), pe.metric);
-        if (is_pid_significant(entry)){
-            rb_hash_aset(pe.labels, ID2SYM(sym_pid), entry->pid);
-        }
-
-        rb_hash_aset(samples, pe.labels, DBL2NUM(entry->value));
-
-//
-//        if (strncmp("null", json + t[val].start, min(4, t[val].end - t[val].start)) == 0) {
-//            rb_hash_aset(labels, token_to_s(json, &t[key]), Qnil);
-//        } else {
-//            rb_hash_aset(labels, token_to_s(json, &t[key]), token_to_s(json, &t[val]));
-//        }
+        list[cnt] = entry;
+        cnt++;
     }
 
+    qsort(list, num, sizeof(entry_struct *), (compare_fn)&entry_lexical_comparator);
+
+//        size_t x =0;
+    for(size_t i = 0; i < num; i ++){
+        entry_struct *entry = list[i];
+//        x += entry->json_size;
+        rb_ary_push(rv, rb_str_new(entry->json, entry->json_size));
+//        break;
+//        rb_ary_push(rv, INT2NUM((*list)->json_size));
+//        rb_ary_push(rv, INT2NUM((size_t)*list));
+    }
+
+    free(list);
     hashmap_destroy(&map);
     return rv;
 }
+
+
 
 
 void Init_fast_mmaped_file() {
@@ -342,7 +356,6 @@ void Init_fast_mmaped_file() {
     sym_pid = rb_intern("pid");
     sym_samples = rb_intern("samples");
     sym_key_name = rb_intern("__key_name");
-
 
     MMAPED_FILE = rb_define_module("FastMmapedFile");
     rb_define_singleton_method(MMAPED_FILE, "fast_entries", method_fast_entries, 1);
