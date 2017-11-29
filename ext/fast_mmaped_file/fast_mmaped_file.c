@@ -13,12 +13,38 @@ VALUE MMAPED_FILE = Qnil;
        __typeof__ (b) _b = (b); \
      _a < _b ? _a : _b; })
 
+#define max(a,b) \
+    ({ __typeof__ (a) _a = (a); \
+       __typeof__ (b) _b = (b); \
+     _a > _b ? _a : _b; })
+
 VALUE token_to_s(char* json, jsmntok_t *t){
     int len = t->end - t->start;
     if (len == 0) {
         return rb_str_new_literal("");
     } else {
         return rb_str_new(json + t->start, t->end - t->start);
+    }
+}
+
+void save_exception(VALUE exception, const char *fmt, ...){
+    va_list args;
+
+    va_start(args, fmt);
+    VALUE message = rb_vsprintf(fmt, args);
+    va_end(args);
+
+    VALUE current_thread = rb_thread_current();
+    rb_thread_aset(current_thread, rb_intern("prometheus_last_exception"), exception);
+    rb_thread_aset(current_thread, rb_intern("prometheus_last_exception_message"), message);
+}
+
+void raise_last_exception(){
+    VALUE current_thread = rb_thread_current();
+    VALUE exception = rb_thread_aref(current_thread, rb_intern("prometheus_last_exception"));
+    VALUE message = rb_thread_aref(current_thread, rb_intern("prometheus_last_exception_message"));
+    if (exception != Qnil) {
+        rb_raise(exception, StringValueCStr(message));
     }
 }
 
@@ -137,7 +163,6 @@ ID sym_gauge;
 
 HASHMAP_FUNCS_CREATE(entry, const entry_struct, entry_struct)
 
-
 size_t hashmap_hash_entry(const entry_struct *entry){
 //	size_t hash = entry->pid; //TODO :too many collisions ?
 	size_t hash = 0;
@@ -172,24 +197,92 @@ int hashmap_compare_entry(const entry_struct *a, const entry_struct *b)
 }
 
 typedef struct {
-    char *data;
-    uint64_t length;
-    uint32_t used;
-} source_struct;
+    FILE fd;
+    size_t length;
+    char *path;
+
+    // Information processed from file path
+    ID multiprocess_mode;
+    ID type;
+    VALUE PID;
+} file_t;
 
 
-source_struct to_source(VALUE _data){
-    char *data = StringValuePtr(_data);
-    uint64_t data_len = RSTRING_LEN(_data);
+int file_open(file_t *file, const char *filepath){
+    file->fd = fopen(filepath, "r");
+    memcpy(&file->path, filepath, strlen(filepath));
 
-    uint32_t used = 0;
-    if (data_len > sizeof(uint32_t)) {
-        memcpy(&used, data, sizeof(uint32_t));
+    if (file->fd == null){
+        save_exception(rb_eArgError, "Can't open %s, errno: %d", filepath, errno);
+
+        return 0;
     }
 
-    return (source_struct) { .data = data, .length = data_len, .used = used };
+    if (fseek(file->fd, 0, SEEK_END) != 0) {
+        fclose(file->fd);
+        save_exception(rb_eIOError, "Can't fseek SEEK_END, errno: %d", 0, errno);
+
+        return 0;
+    }
+    file->length = ftell(fd);
+
+    // go to start
+    if (fseek(file->fd, 0L, SEEK_SET) != 0) {
+        fclose(file->fd);
+        save_exception(rb_eIOError, "Can't fseek %zu, errno: %d", 0, errno);
+
+        return 0;
+    }
+
+    return 1;
 }
 
+int file_close(file_t *file){
+    free(file->path);
+    if (fclose(file->fd) != 0) {
+        save_exception(rb_eIOError, "Can't fclose file, errno: %d", 0, errno);
+        return 0;
+    }
+    return 1;
+}
+
+
+typedef struct {
+    char *buffer;
+    size_t size;
+    size_t capacity;
+} buffer_t;
+
+int read_from_file(const file_t *source, buffer_t *data){
+    data->size = 0;
+    if (data->buffer == NULL){
+        data->buffer = malloc(source->length);
+        if (data->buffer == NULL){
+            save_exception(rb_eIOError, "Can't malloc %zu, errno: %d", source->length, errno);
+            return 0;
+        }
+
+        data->capacity = source->length;
+    } else if (data->capacity < source->length){
+        data->buffer = realloc(data->buffer, source->length);
+        if (data->buffer == NULL){
+            save_exception(rb_eIOError, "Can't realloc %zu, errno: %d", source->length, errno);
+            return 0;
+        }
+
+        data->capacity = source->length;
+    }
+
+    data->size = fread(data->buffer, sizeof(char), bufsize, source->fd);
+
+    if (fseek(file->fd, 0L, SEEK_SET) != 0) {
+        fclose(file->fd);
+        save_exception(rb_eIOError, "Can't fseek %zu, errno: %d", 0, errno);
+
+        return 0;
+    }
+    return 1;
+}
 
 entry_struct *entry_alloc_func(const entry_struct *entry){
     entry_struct *copied = (entry_struct *)malloc(sizeof(entry_struct)); //TODO: check malloc
@@ -202,21 +295,7 @@ void entry_free_func(void *key){
     free(key); // TODO: free stuff
 }
 
-inline double maxv(double a, double b){
-    if (a > b) {
-        return a;
-    } else {
-        return b;
-    }
-}
 
-inline double minv(double a, double b){
-    if (a < b) {
-        return a;
-    } else {
-        return b;
-    }
-}
 
 void merge_entry(entry_struct *found, const entry_struct *entry, ID multiprocess_mode, ID type){
     if (type == sym_gauge){
@@ -244,22 +323,68 @@ void process_entry(struct hashmap *map, const entry_struct *entry, ID multiproce
     }
 }
 
-void to_metrics(struct hashmap *map, VALUE _data, ID multiprocess_mode, ID type, VALUE pid){
-    Check_Type(_data, T_STRING);
+int file_open_from_params(file_t *file, VALUE params){
+    if (rb_ary_length(params) != 5){
+        save_exception(rb_eArgError, "wrong number of arguments %lu instead of 5", rb_ary_length(params));
+        return 0;
+    }
 
-    source_struct source = to_source(_data);
+    VALUE filepath = rb_ary_at(1);
+
+    file->multiprocess_mode = rb_sym2id(rb_ary_at(2));
+    file->type = rb_sym2id(rb_ary_at(3));
+    file->pid = rb_ary_at(4);
+
+    return file_open(file, StringValueCStr(filepath));
+}
+
+int process_file(file_t *file, struct hashmap *map, buffer_t *reading_buffer){
+    file_t file;
+    if (!file_open(&file, filepath))    {
+        return 0;
+    }
+
+    if (read_from_file(reading_buffer, file)){
+
+    } else {
+        file_close(&file);
+        return 0;
+    }
+
+    if (!file_close(&file)){
+        return 0;
+    }
+    return 1;
+}
+
+int process_buffer(file_t *file_info, buffer_t *source){
+    if (source->size < START_POSITION) {
+        // notrhing to read
+        return 1;
+    }
+    uint32_t used;
+    memcpy(&used, source->data, sizeof(uint32_t));
+
+    if (used > source->size){
+        //TODO: add custom parsing error
+        save_exception(rb_eRuntimeError, "source file %s corrupted, used %u > file size %u",
+            file_info->path, used, source->size);
+        return 0;
+    }
 
     uint32_t pos = START_POSITION;
-
-    while (pos < source.used && (pos + 2*sizeof(uint32_t)) < source.length) {
-        uint32_t encoded_len, first_bytes;
+    while (pos + sizeof(uint32_t) < used) {
+        uint32_t encoded_len;
         memcpy(&encoded_len, source.data + pos, sizeof(uint32_t));
         pos += sizeof(uint32_t);
 
-        memcpy(&first_bytes, source.data + pos, sizeof(uint32_t));
-        if (encoded_len == 0 || first_bytes == 0){
-            pos += 8;
-            continue; // do not parse empty data
+        uint32_t value_offset = encoded_len + padding_length(encoded_len);
+
+        if (pos + value_offset + sizeof(double) < used) {
+            //TODO: add custom parsing error
+            save_exception(rb_eRuntimeError, "source file %s corrupted, used %u < stored data length %u",
+                        used, pos + value_offset + sizeof(double));
+            return 0;
         }
 
         entry_struct entry = entry_new(source.data + pos, encoded_len, 0, 0.0);
@@ -269,8 +394,6 @@ void to_metrics(struct hashmap *map, VALUE _data, ID multiprocess_mode, ID type,
         entry.type = type;
 
         *(entry.json + encoded_len) = '\0';
-//        printf("%s \n", entry.json);
-//        printf("%d\n", source.used);
 
         uint32_t value_offset = encoded_len + padding_length(encoded_len);
         pos += value_offset;
@@ -305,29 +428,32 @@ void append_entry(VALUE string, const entry_struct *entry){
     int label_cnt = (r-5)/2;
 
     append_token(string, entry, &t[2]);
-    rb_str_cat(string, "{", 1);
+    if (label_cnt > 0){
+        rb_str_cat(string, "{", 1);
 
-    for(int i = 0; i < label_cnt; i++){
-        int key = 4 + i;
-        int val = 5 + label_cnt + i;
-        //TODO: add type checks
-        rb_str_cat(string, "\"", 1);
-        append_token(string, entry, &t[key]);
-        rb_str_cat(string, "\"=", 2);
-
-        if (not_null(entry, &t[val])){
+        for(int i = 0; i < label_cnt; i++){
+            int key = 4 + i;
+            int val = 5 + label_cnt + i;
+            //TODO: add type checks
             rb_str_cat(string, "\"", 1);
-            append_token(string, entry, &t[val]);
-            rb_str_cat(string, "\"", 1);
-        }
+            append_token(string, entry, &t[key]);
+            rb_str_cat(string, "\"=", 2);
 
-        if (i < label_cnt - 1){
-            rb_str_cat(string, ",", 1);
+            if (not_null(entry, &t[val])){
+                rb_str_cat(string, "\"", 1);
+                append_token(string, entry, &t[val]);
+                rb_str_cat(string, "\"", 1);
+            }
+
+            if (i < label_cnt - 1){
+                rb_str_cat(string, ",", 1);
+            }
         }
+        rb_str_cat(string, "}", 1);
     }
 
-    char value[200];
-    int written = snprintf(value, sizeof(value), "} %g\n", entry->value);
+    char value[255];
+    int written = snprintf(value, sizeof(value), " %g\n", entry->value);
     rb_str_cat(string, value, written);
 }
 
@@ -340,7 +466,6 @@ void append_entry_head(VALUE string, const entry_struct *entry){
     rb_str_cat(string, help_fin, sizeof(help_fin));
 
     static const char type_beg[] = "# TYPE ";
-//    static const char type_fin[] = " hysterix\n";
 
     rb_str_cat(string, type_beg, sizeof(type_beg));
     rb_str_cat(string, entry->name, entry->name_len);
@@ -369,12 +494,13 @@ VALUE method_to_metrics(VALUE UNUSED(self), VALUE data_list){
     for(int i =0; i< RARRAY_LEN(data_list); i++){
         VALUE data_inner = RARRAY_PTR(data_list)[i];
         VALUE data = RARRAY_PTR(data_inner)[0]; //TODO: handle less than 4 items
+        VALUE filepath = RARRAY_PTR(data_inner)[1];
 
-        ID multiprocess_mode = rb_sym2id(RARRAY_PTR(data_inner)[1]);
-        ID type = rb_sym2id(RARRAY_PTR(data_inner)[2]);
-        VALUE pid = RARRAY_PTR(data_inner)[3];
+        ID multiprocess_mode = rb_sym2id(RARRAY_PTR(data_inner)[2]);
+        ID type = rb_sym2id(RARRAY_PTR(data_inner)[3]);
+        VALUE pid = RARRAY_PTR(data_inner)[4];
 
-        to_metrics(&map, data, multiprocess_mode, type, pid);
+        to_metrics(&map, filepath, multiprocess_mode, type, pid);
     }
 //
     struct hashmap_iter *iter;
@@ -384,8 +510,6 @@ VALUE method_to_metrics(VALUE UNUSED(self), VALUE data_list){
     size_t list_size = num * sizeof(entry_struct *);
     entry_struct **list = malloc(list_size);
     memset(list, 0, list_size);
-
-//            *list = (entry_struct *)1;
 
     size_t cnt = 0;
     for (iter = hashmap_iter(&map); iter; iter = hashmap_iter_next(&map, iter)) {

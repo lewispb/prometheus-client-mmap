@@ -44,7 +44,7 @@ end
 
 def to_prom_text(files)
   files.map {|f| Prometheus::Client::Helper::PlainFile.new(f) }
-    .map {|f| [f.data, f.multiprocess_mode.to_sym, f.type.to_sym, f.pid]}
+    .map {|f| [f.data, f.filepath, f.multiprocess_mode.to_sym, f.type.to_sym, f.pid]}
     .transform { |files|
       FastMmapedFile.to_metrics(files.to_a)
     }
