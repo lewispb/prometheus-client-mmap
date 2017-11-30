@@ -1,8 +1,6 @@
 #ifndef VALUE_ACCESS_H
 #define VALUE_ACCESS_H
 
-#include <ruby.h>
-
 VALUE method_load_used(VALUE self);
 
 VALUE method_save_used(VALUE self, VALUE value);

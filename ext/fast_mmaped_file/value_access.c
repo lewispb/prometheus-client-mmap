@@ -1,3 +1,6 @@
+#include <ruby.h>
+#include <ruby/intern.h>
+
 #include <sys/mman.h>
 #include <unistd.h>
 #include <fcntl.h>

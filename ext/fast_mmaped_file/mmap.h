@@ -1,6 +1,7 @@
 #ifndef MMAP_H
 #define MMAP_H
 
+#include <unistd.h>
 #include <ruby.h>
 
 #define MM_MODIFY 1
@@ -16,18 +17,7 @@
 #define MM_TMP (1 << 5)
 
 #ifndef MMAP_RETTYPE
-#ifndef _POSIX_C_SOURCE
-#define _POSIX_C_SOURCE 199309
-#endif /* !_POSIX_C_SOURCE */
-#ifdef _POSIX_VERSION
-#if _POSIX_VERSION >= 199309
-#define MMAP_RETTYPE void *
-#endif /* _POSIX_VERSION >= 199309 */
-#endif /* _POSIX_VERSION */
-#endif /* !MMAP_RETTYPE */
-
-#ifndef MMAP_RETTYPE
-#define MMAP_RETTYPE caddr_t
+#define MMAP_RETTYPE void * 
 #endif
 
 typedef struct {

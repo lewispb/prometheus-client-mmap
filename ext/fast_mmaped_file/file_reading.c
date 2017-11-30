@@ -9,7 +9,7 @@ int file_open(file_t *file, const char *filepath){
     file->path = malloc(filepath_len);
     memcpy(file->path, filepath, filepath_len + 1);
 
-    if (file->fd < 0){
+    if (file->fd == NULL){
         save_exception(rb_eArgError, "Can't open %s, errno: %d", filepath, errno);
 
         return 0;

@@ -1,5 +1,5 @@
 require 'mkmf'
-$CFLAGS << ' -std=c99 -Wall -Wextra -Werror'
+$CFLAGS << ' -std=c99 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Werror'
 
 CONFIG['warnflags'].slice!(/ -Wdeclaration-after-statement/)
 
