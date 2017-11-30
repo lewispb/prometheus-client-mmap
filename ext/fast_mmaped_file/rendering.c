@@ -46,6 +46,13 @@ void append_entry(VALUE string, const entry_struct *entry){
                 rb_str_cat(string, ",", 1);
             }
         }
+
+        if (is_pid_significant(entry)){
+            rb_str_cat(string, ",pid=\"", 6);
+            rb_str_append(string, entry->pid);
+            rb_str_cat(string, "\"", 1);
+        }
+
         rb_str_cat(string, "}", 1);
     }
 

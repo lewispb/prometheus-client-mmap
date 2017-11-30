@@ -131,35 +131,35 @@ describe Prometheus::Client::Formats::Text do
         expect(described_class.marshal_multiprocess(temp_metrics_dir)).to eq <<-'TEXT'.gsub(/^\s+/, '')
           # HELP counter Multiprocess metric
           # TYPE counter counter
-          counter{b="1",a="1"} 1.0
-          counter{b="1",a="2"} 1.0
-          counter{b="2",a="1"} 1.0
-          # HELP gauge_with_pid Multiprocess metric
-          # TYPE gauge_with_pid gauge
-          gauge_with_pid{b="1",c="1",pid="pid_provider_id_1"} 1.0
+          counter{b="1",a="1"} 1
+          counter{b="1",a="2"} 1
+          counter{b="2",a="1"} 1
           # HELP gauge Multiprocess metric
           # TYPE gauge gauge
-          gauge{b="1"} 1.0
-          gauge{b="2"} 1.0
+          gauge{b="1"} 1
+          gauge{b="2"} 1
+          # HELP gauge_with_pid Multiprocess metric
+          # TYPE gauge_with_pid gauge
+          gauge_with_pid{b="1",c="1",pid="pid_provider_id_1"} 1
           # HELP histogram Multiprocess metric
           # TYPE histogram histogram
-          histogram_sum{a="1"} 1.0
-          histogram_count{a="1"} 1.0
-          histogram_bucket{a="1",le="0.005"} 0.0
-          histogram_bucket{a="1",le="0.01"} 0.0
-          histogram_bucket{a="1",le="0.025"} 0.0
-          histogram_bucket{a="1",le="0.05"} 0.0
-          histogram_bucket{a="1",le="0.1"} 0.0
-          histogram_bucket{a="1",le="0.25"} 0.0
-          histogram_bucket{a="1",le="0.5"} 0.0
-          histogram_bucket{a="1",le="1"} 1.0
-          histogram_bucket{a="1",le="2.5"} 1.0
-          histogram_bucket{a="1",le="5"} 1.0
-          histogram_bucket{a="1",le="10"} 1.0
+          histogram_bucket{a="1",le="0.005"} 0
+          histogram_bucket{a="1",le="0.01"} 0
+          histogram_bucket{a="1",le="0.025"} 0
+          histogram_bucket{a="1",le="0.05"} 0
+          histogram_bucket{a="1",le="0.1"} 0
+          histogram_bucket{a="1",le="0.25"} 0
+          histogram_bucket{a="1",le="0.5"} 0
+          histogram_bucket{a="1",le="1"} 1
+          histogram_bucket{a="1",le="10"} 1
+          histogram_bucket{a="1",le="2.5"} 1
+          histogram_bucket{a="1",le="5"} 1
+          histogram_count{a="1"} 1
+          histogram_sum{a="1"} 1
           # HELP summary Multiprocess metric
           # TYPE summary summary
-          summary_sum{a="1",b="1"} 1.0
-          summary_count{a="1",b="1"} 1.0
+          summary_count{a="1",b="1"} 1
+          summary_sum{a="1",b="1"} 1
         TEXT
       end
     end
@@ -174,35 +174,35 @@ describe Prometheus::Client::Formats::Text do
         expect(described_class.marshal_multiprocess(temp_metrics_dir)).to eq <<-'TEXT'.gsub(/^\s+/, '')
           # HELP counter Multiprocess metric
           # TYPE counter counter
-          counter{b="1",a="1"} 1.0
-          counter{b="1",a="2"} 1.0
-          counter{b="2",a="1"} 1.0
-          # HELP gauge_with_pid Multiprocess metric
-          # TYPE gauge_with_pid gauge
-          gauge_with_pid{b="1",c="1",pid="-1"} 1.0
+          counter{b="1",a="1"} 1
+          counter{b="1",a="2"} 1
+          counter{b="2",a="1"} 1
           # HELP gauge Multiprocess metric
           # TYPE gauge gauge
-          gauge{b="1"} 1.0
-          gauge{b="2"} 1.0
+          gauge{b="1"} 1
+          gauge{b="2"} 1
+          # HELP gauge_with_pid Multiprocess metric
+          # TYPE gauge_with_pid gauge
+          gauge_with_pid{b="1",c="1",pid="-1"} 1
           # HELP histogram Multiprocess metric
           # TYPE histogram histogram
-          histogram_sum{a="1"} 1.0
-          histogram_count{a="1"} 1.0
-          histogram_bucket{a="1",le="0.005"} 0.0
-          histogram_bucket{a="1",le="0.01"} 0.0
-          histogram_bucket{a="1",le="0.025"} 0.0
-          histogram_bucket{a="1",le="0.05"} 0.0
-          histogram_bucket{a="1",le="0.1"} 0.0
-          histogram_bucket{a="1",le="0.25"} 0.0
-          histogram_bucket{a="1",le="0.5"} 0.0
-          histogram_bucket{a="1",le="1"} 1.0
-          histogram_bucket{a="1",le="2.5"} 1.0
-          histogram_bucket{a="1",le="5"} 1.0
-          histogram_bucket{a="1",le="10"} 1.0
+          histogram_bucket{a="1",le="0.005"} 0
+          histogram_bucket{a="1",le="0.01"} 0
+          histogram_bucket{a="1",le="0.025"} 0
+          histogram_bucket{a="1",le="0.05"} 0
+          histogram_bucket{a="1",le="0.1"} 0
+          histogram_bucket{a="1",le="0.25"} 0
+          histogram_bucket{a="1",le="0.5"} 0
+          histogram_bucket{a="1",le="1"} 1
+          histogram_bucket{a="1",le="10"} 1
+          histogram_bucket{a="1",le="2.5"} 1
+          histogram_bucket{a="1",le="5"} 1
+          histogram_count{a="1"} 1
+          histogram_sum{a="1"} 1
           # HELP summary Multiprocess metric
           # TYPE summary summary
-          summary_sum{a="1",b="1"} 1.0
-          summary_count{a="1",b="1"} 1.0
+          summary_count{a="1",b="1"} 1
+          summary_sum{a="1",b="1"} 1
         TEXT
       end
     end

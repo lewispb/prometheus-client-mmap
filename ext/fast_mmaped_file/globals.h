@@ -8,6 +8,5 @@ extern ID sym_livesum;
 extern ID sym_gauge;
 extern ID sym_pid;
 extern ID sym_samples;
-extern ID sym_key_name;
 
 #endif

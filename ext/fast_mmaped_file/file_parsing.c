@@ -5,19 +5,9 @@
 #include <jsmn.h>
 #include "file_parsing.h"
 
-//ID sym_gauge;
-//ID sym_min;
-//ID sym_max;
-//ID sym_livesum;
-
 HASHMAP_FUNCS_CREATE(entry, const entry_struct, entry_struct)
 
 typedef int (*compare_fn) (const void *a, const void *b);
-
-inline int is_pid_significant(const entry_struct *a){
-    ID mp = a->multiprocess_mode;
-    return a->type == sym_gauge && !(mp == sym_min || mp == sym_max || mp == sym_livesum);
-}
 
 size_t hashmap_hash_entry(const entry_struct *entry){
 	size_t hash = 0;
@@ -78,7 +68,7 @@ void merge_entry(entry_struct *found, const entry_struct *entry){
         } else if (entry->multiprocess_mode == sym_livesum) {
             found->value += entry->value;
         } else {
-            found->value += entry->value; //TODO: this shouldn't happen
+            found->value = entry->value;
         }
     } else {
         found->value += entry->value;
@@ -174,17 +164,14 @@ int process_buffer(file_t *file_info, buffer_t *source, struct hashmap *map){
         entry.pid = file_info->pid;
         entry.type = file_info->type;
 
-        *(entry.json + encoded_len) = '\0'; // TODO: NONO
-
-        pos += value_offset;
-        memcpy(&entry.value, source->buffer + pos, sizeof(double)); //too
+        memcpy(&entry.value, entry.json + value_offset, sizeof(double));
 
         if (!process_entry(map, &entry)) {
             entries_destroy(map);
             return 0;
         }
 
-        pos += sizeof(double);
+        pos += value_offset + sizeof(double);
     }
     return 1;
 }
@@ -220,3 +207,7 @@ int sort_map_entries(const struct hashmap *map, entry_struct ***sorted_entries){
     return 1;
 }
 
+int is_pid_significant(const entry_struct *e){
+    ID mp = e->multiprocess_mode;
+    return e->type == sym_gauge && !(mp == sym_min || mp == sym_max || mp == sym_livesum);
+}

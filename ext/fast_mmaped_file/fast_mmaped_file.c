@@ -20,7 +20,6 @@ ID sym_livesum;
 ID sym_gauge;
 ID sym_pid;
 ID sym_samples;
-ID sym_key_name;
 
 int aggregate_files(struct hashmap *map, VALUE list_of_files){
     buffer_t reading_buffer = (buffer_t) { .buffer = NULL };
@@ -90,7 +89,6 @@ void Init_fast_mmaped_file() {
     sym_livesum = rb_intern("livesum");
     sym_pid = rb_intern("pid");
     sym_samples = rb_intern("samples");
-    sym_key_name = rb_intern("__key_name");
 
     MMAPED_FILE = rb_define_module("FastMmapedFile");
     rb_define_singleton_method(MMAPED_FILE, "to_metrics", method_to_metrics, 1);

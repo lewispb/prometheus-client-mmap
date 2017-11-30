@@ -20,4 +20,6 @@ void entries_destroy(struct hashmap *map);
 int process_buffer(file_t *file_info, buffer_t *source, struct hashmap *map);
 int sort_map_entries(const struct hashmap *map, entry_struct ***sorted_entries);
 
+int is_pid_significant(const entry_struct *e);
+
 #endif
