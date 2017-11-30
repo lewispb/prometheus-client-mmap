@@ -17,6 +17,10 @@ OptionParser.new do |opts|
     options[:prom_text] = v
   end
 
+  opts.on('-s', '--to-prometheus-text-slow', 'format output using Prometheus Ruby based text formatter') do |v|
+    options[:prom_text_slow] = v
+  end
+
   opts.on('-p', '--profile', 'enable profiling') do |v|
     options[:profile] = v
   end
@@ -32,7 +36,6 @@ class Object
     yield self
   end
 end
-
 
 # Output closely resembling binary file contents
 # best used with `jq`
@@ -84,6 +87,8 @@ end
 run(options[:profile]) do
   if options[:prom_text]
     puts to_prom_text(ARGV)
+  elsif options[:prom_text_slow]
+    puts to_prom_text_slow(ARGV)
   else
     puts to_json(ARGV)
   end

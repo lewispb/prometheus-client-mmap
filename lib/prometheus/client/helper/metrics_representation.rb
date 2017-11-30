@@ -2,7 +2,7 @@ module Prometheus
   module Client
     module Helper
       module MetricsRepresentation
-        METRIC_LINE = '%s%s %s'.freeze
+        METRIC_LINE = '%s%s %g'.freeze
         TYPE_LINE = '# TYPE %s %s'.freeze
         HELP_LINE = '# HELP %s %s'.freeze
 

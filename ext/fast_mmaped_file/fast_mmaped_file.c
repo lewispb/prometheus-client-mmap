@@ -342,15 +342,15 @@ void append_entry(VALUE string, const entry_struct *entry){
             int key = 4 + i;
             int val = 5 + label_cnt + i;
             //TODO: add type checks
-            rb_str_cat(string, "\"", 1);
+//            rb_str_cat(string, "", 0);
             append_token(string, entry, &t[key]);
-            rb_str_cat(string, "\"=", 2);
+            rb_str_cat(string, "=", 1);
 
+            rb_str_cat(string, "\"", 1);
             if (not_null(entry, &t[val])){
-                rb_str_cat(string, "\"", 1);
                 append_token(string, entry, &t[val]);
-                rb_str_cat(string, "\"", 1);
             }
+            rb_str_cat(string, "\"", 1);
 
             if (i < label_cnt - 1){
                 rb_str_cat(string, ",", 1);
@@ -368,13 +368,13 @@ void append_entry_head(VALUE string, const entry_struct *entry){
     static const char help_beg[] = "# HELP ";
     static const char help_fin[] = " Multiprocess metric\n";
 
-    rb_str_cat(string, help_beg, sizeof(help_beg));
+    rb_str_cat(string, help_beg, sizeof(help_beg) - 1);
     rb_str_cat(string, entry->name, entry->name_len);
-    rb_str_cat(string, help_fin, sizeof(help_fin));
+    rb_str_cat(string, help_fin, sizeof(help_fin) - 1);
 
     static const char type_beg[] = "# TYPE ";
 
-    rb_str_cat(string, type_beg, sizeof(type_beg));
+    rb_str_cat(string, type_beg, sizeof(type_beg) - 1);
     rb_str_cat(string, entry->name, entry->name_len);
     rb_str_cat(string, " ", 1);
     rb_str_cat2(string, rb_id2name(entry->type));
@@ -403,7 +403,8 @@ VALUE method_to_metrics(VALUE UNUSED(self), VALUE data_list){
 
         if (file_open_from_params(&file, params)) {
             read_from_file(&file, &reading_buffer);
-            process_buffer(&file, &reading_buffer, &map);
+            process_buffer(&file, &reading_buffer, &map); // TODO: handle ERRORS
+
 //            if (   read_from_file(&file, &reading_buffer) && process_buffer(&file, &reading_buffer, &map)) {
 //            } else {
 //                raise_last_exception();
@@ -440,7 +441,9 @@ VALUE method_to_metrics(VALUE UNUSED(self), VALUE data_list){
 
     for(size_t i = 0; i < num; i ++){
         entry_struct *entry = list[i];
-        if (!previous_name || strncmp(entry->name, previous_name, min(previous_name_len, entry->name_len)) != 0) {
+        if (!previous_name ||
+                previous_name_len != entry->name_len ||
+                strncmp(entry->name, previous_name, entry->name_len) != 0) {
             previous_name = entry->name;
             previous_name_len = entry->name_len;
             previous = entry;
