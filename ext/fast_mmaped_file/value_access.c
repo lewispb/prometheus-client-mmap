@@ -3,11 +3,9 @@
 #include <fcntl.h>
 #include <errno.h>
 
+#include "file_format.h"
 #include "mmap.h"
 #include "value_access.h"
-
-#define START_POSITION 8
-#define INITIAL_SIZE (2 * sizeof(int32_t))
 
 int open_and_extend_file(mm_ipc *i_mm, size_t len) {
     int fd;
