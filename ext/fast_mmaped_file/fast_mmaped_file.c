@@ -250,16 +250,16 @@ void process_entry(struct hashmap *map, const entry_struct *entry){
 }
 
 int file_open_from_params(file_t *file, VALUE params){
-    if (RARRAY_LEN(params) != 5){
-        save_exception(rb_eArgError, "wrong number of arguments %lu instead of 5", RARRAY_LEN(params));
+    if (RARRAY_LEN(params) != 4){
+        save_exception(rb_eArgError, "wrong number of arguments %lu instead of 4", RARRAY_LEN(params));
         return 0;
     }
 
-    VALUE filepath = rb_ary_entry(params, 1);
+    VALUE filepath = rb_ary_entry(params, 0);
 
-    file->multiprocess_mode = rb_sym2id(rb_ary_entry(params, 2));
-    file->type = rb_sym2id(rb_ary_entry(params, 3));
-    file->pid = rb_ary_entry(params, 4);
+    file->multiprocess_mode = rb_sym2id(rb_ary_entry(params, 1));
+    file->type = rb_sym2id(rb_ary_entry(params, 2));
+    file->pid = rb_ary_entry(params, 3);
 
     return file_open(file, StringValueCStr(filepath));
 }
@@ -381,8 +381,6 @@ void append_entry_head(VALUE string, const entry_struct *entry){
     rb_str_cat(string, "\n", 1);
 }
 
-
-
 ID sym_pid;
 ID sym_samples;
 ID sym_key_name;
@@ -403,13 +401,15 @@ VALUE method_to_metrics(VALUE UNUSED(self), VALUE data_list){
         VALUE params = RARRAY_PTR(data_list)[i];
         file_t file;
 
-        if (file_open_from_params(&file, params)
-            && read_from_file(&file, &reading_buffer)
-            && process_buffer(&file, &reading_buffer, &map)) {
-
-        } else {
-            raise_last_exception();
+        if (file_open_from_params(&file, params)) {
+            read_from_file(&file, &reading_buffer);
+            process_buffer(&file, &reading_buffer, &map);
+//            if (   read_from_file(&file, &reading_buffer) && process_buffer(&file, &reading_buffer, &map)) {
+//            } else {
+//                raise_last_exception();
+//            }
         }
+
     }
 
     struct hashmap_iter *iter;
@@ -428,7 +428,6 @@ VALUE method_to_metrics(VALUE UNUSED(self), VALUE data_list){
         list[cnt] = entry;
         cnt++;
     }
-
 
     qsort(list, num, sizeof(entry_struct *), (compare_fn)&entry_lexical_comparator);
 
