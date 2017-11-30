@@ -6,7 +6,6 @@
 #include <value_access.h>
 #include <globals.h>
 
-
 #include <jsmn.h>
 #include <hashmap.h>
 #include <file_reading.h>
