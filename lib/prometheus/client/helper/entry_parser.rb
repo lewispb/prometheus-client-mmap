@@ -1,5 +1,4 @@
 require 'prometheus/client/helper/json_parser'
-require 'fast_mmaped_file'
 
 module Prometheus
   module Client
@@ -88,13 +87,14 @@ module Prometheus
             end
           end
 
-          result.reject { |e| e.nil? } if ignore_errors
+          result.reject!(&:nil?) if ignore_errors
           result
         end
 
         def to_metrics(metrics = {}, ignore_errors = false)
-          FastMmapedFile.fast_entries(data) do |metric_name, name, labels, value|
+          parsed_entries(ignore_errors).each do |key, value|
             begin
+              metric_name, name, labelnames, labelvalues = JsonParser.load(key)
               labelnames ||= []
               labelvalues ||= []
 
@@ -102,68 +102,23 @@ module Prometheus
                                      metric_name: metric_name,
                                      help: 'Multiprocess metric',
                                      type: type,
-                                     samples: {})
+                                     samples: [])
               if type == :gauge
                 metric[:multiprocess_mode] = multiprocess_mode
+                metric[:samples] += [[name, labelnames.zip(labelvalues) + [['pid', pid]], value]]
+              else
+                # The duplicates and labels are fixed in the next for.
+                metric[:samples] += [[name, labelnames.zip(labelvalues), value]]
               end
-
-              merge_samples(name, labels, value, metric[:samples])
               metrics[metric_name] = metric
+
             rescue JSON::ParserError => e
-              raise ParsingError, e unless ignore_errors
+              raise ParsingError(e) unless ignore_errors
             end
           end
 
-          metrics.reject { |e| e.nil? } if ignore_errors
+          metrics.reject!(&:nil?) if ignore_errors
           metrics
-        end
-
-
-        def min(a, b)
-          if a < b
-            a
-          else
-            b
-          end
-        end
-
-        def max(a, b)
-          if a > b
-            a
-          else
-            b
-          end
-        end
-
-        def merge_samples(name, labels, value, samples)
-          samples ||= {}
-          case type
-            when :gauge
-              case multiprocess_mode
-                when 'min'
-                  key = labels.merge!(__key_name: name)
-                  s = samples.fetch(key, value)
-                  samples[key] = min(s, value)
-                when 'max'
-                  key = labels.merge!(__key_name: name)
-                  s = samples.fetch(key, value)
-                  samples[key] = max(s, value)
-                when 'livesum'
-                  key = labels.merge!(__key_name: name)
-                  s = samples.fetch(key, 0.0)
-                  samples[key] = s + value
-                else # all/liveall
-                  key = labels.merge!(pid: pid, __key_name: name)
-                  samples[key] = value
-              end
-            else
-              key = labels.merge!(__key_name: name)
-              # Counter, Histogram and Summary.
-              s = samples.fetch(key, 0.0)
-              samples[key] = s + value
-          end
-
-          samples
         end
 
         private

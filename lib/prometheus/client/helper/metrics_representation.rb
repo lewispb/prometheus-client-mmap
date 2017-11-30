@@ -17,12 +17,10 @@ module Prometheus
           lines = []
 
           metrics.each do |name, metric|
-            # STDERR.puts name, metric
             lines << format(HELP_LINE, name, escape(metric[:help]))
             lines << format(TYPE_LINE, name, metric[:type])
-            metric[:samples].each do |labels, value|
-              key = labels.delete(:__key_name)
-              lines << metric(key, format_labels(labels), value)
+            metric[:samples].each do |metric_name, labels, value|
+              lines << metric(metric_name, format_labels(labels), value)
             end
           end
 
@@ -34,7 +32,7 @@ module Prometheus
           format(METRIC_LINE, name, labels, value)
         end
 
-        def self.format_labels(set) #TODO: rename set
+        def self.format_labels(set)
           return if set.empty?
 
           strings = set.each_with_object([]) do |(key, value), memo|

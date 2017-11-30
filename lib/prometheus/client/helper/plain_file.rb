@@ -6,7 +6,7 @@ module Prometheus
       # Parses DB files without using mmap
       class PlainFile
         include EntryParser
-        attr_reader :filepath, :data
+        attr_reader :filepath
 
         def initialize(filepath)
           @filepath = filepath
