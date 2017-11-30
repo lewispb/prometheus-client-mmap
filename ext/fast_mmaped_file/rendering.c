@@ -50,6 +50,8 @@ void append_entry(VALUE string, const entry_struct *entry){
     }
 
     char value[255];
+
+    //TODO: fix value representation %g doesn't math what Go expects
     int written = snprintf(value, sizeof(value), " %g\n", entry->value);
     rb_str_cat(string, value, written);
 }

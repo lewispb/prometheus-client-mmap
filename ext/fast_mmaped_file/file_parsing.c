@@ -47,7 +47,7 @@ int hashmap_compare_entry(const entry_struct *a, const entry_struct *b)
 }
 
 entry_struct *copy_entry(const entry_struct *entry){
-    entry_struct *copied = (entry_struct *)malloc(sizeof(entry_struct)); //TODO: check malloc
+    entry_struct *copied = (entry_struct *)malloc(sizeof(entry_struct));
     if (copied == NULL) {
         return NULL;
     }
@@ -97,7 +97,7 @@ int process_entry(struct hashmap *map, const entry_struct *entry){
         }
         entry_hashmap_put(map, copy, copy); // use the hashmap like hashset actually
     }
-    return 0;
+    return 1;
 }
 
 inline entry_struct entry_new(char* json, size_t json_size, double value, uint32_t pid){
@@ -135,7 +135,6 @@ void entries_destroy(struct hashmap *map){
     for (iter = hashmap_iter(map); iter; iter = hashmap_iter_next(map, iter)) {
         entry_struct *entry = (entry_struct *)entry_hashmap_iter_get_key(iter);
         entry_free(entry);
-        free(entry);
     }
 }
 

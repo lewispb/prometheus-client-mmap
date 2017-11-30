@@ -8,17 +8,20 @@ module Prometheus
         include EntryParser
         attr_reader :filepath
 
+        def data
+          @data ||= File.read(filepath, mode: 'rb')
+        end
+
         def initialize(filepath)
           @filepath = filepath
-          @data = File.read(filepath, mode: 'rb')
         end
 
         def slice(*args)
-          @data.slice(*args)
+          data.slice(*args)
         end
 
         def size
-          @data.length
+          data.length
         end
       end
     end
