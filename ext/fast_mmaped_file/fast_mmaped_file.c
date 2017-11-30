@@ -392,60 +392,87 @@ int entry_lexical_comparator(const entry_struct **a, const entry_struct **b){
 
 typedef int (*compare_fn) (const void *a, const void *b);
 
-VALUE method_to_metrics(VALUE UNUSED(self), VALUE data_list){
-    struct hashmap map;
-    hashmap_init(&map, (size_t (*)(const void *))hashmap_hash_entry, (int (*)(const void *, const void *))hashmap_compare_entry, 1000);
+void buffer_dispose(buffer_t *buffer){
+    if (buffer->buffer){
+        free(buffer->buffer);
+    }
+    buffer->buffer = NULL;
+    buffer->size = 0;
+    buffer->capacity = 0;
+}
 
+int aggregate_files(struct hashmap *map, VALUE list_of_files){
     buffer_t reading_buffer = (buffer_t) { .buffer = NULL };
-    for(int i =0; i< RARRAY_LEN(data_list); i++){
-        VALUE params = RARRAY_PTR(data_list)[i];
+    for(int i =0; i< RARRAY_LEN(list_of_files); i++){
+        VALUE params = RARRAY_PTR(list_of_files)[i];
         file_t file;
 
-        if (file_open_from_params(&file, params)) {
-            read_from_file(&file, &reading_buffer);
-            process_buffer(&file, &reading_buffer, &map); // TODO: handle ERRORS
-
-//            if (   read_from_file(&file, &reading_buffer) && process_buffer(&file, &reading_buffer, &map)) {
-//            } else {
-//                raise_last_exception();
-//            }
+        if (!file_open_from_params(&file, params)) {
+            buffer_dispose(&reading_buffer);
+            return 0;
         }
 
+        if (!read_from_file(&file, &reading_buffer)){
+            buffer_dispose(&reading_buffer);
+            file_close(&file);
+            return 0;
+        }
+
+        if (!process_buffer(&file, &reading_buffer, map)){
+            buffer_dispose(&reading_buffer);
+            file_close(&file);
+            return 0;
+        }
+
+        if (!file_close(&file)){
+            buffer_dispose(&reading_buffer);
+            return 0;
+        }
     }
 
-    struct hashmap_iter *iter;
+    buffer_dispose(&reading_buffer);
+    return 1;
+}
 
-    size_t num = hashmap_size(&map);
+int sort_map_entries(const struct hashmap *map, entry_struct ***sorted_entries){
+    size_t num = hashmap_size(map);
 
     size_t list_size = num * sizeof(entry_struct *);
     entry_struct **list = malloc(list_size);
-    memset(list, 0, list_size);
+
+    if (list == NULL){
+        save_exception(rb_eNoMemError, "Couldn't allocate %zu memory", list_size);
+        return 0;
+    }
 
     size_t cnt = 0;
-    for (iter = hashmap_iter(&map); iter; iter = hashmap_iter_next(&map, iter)) {
+    struct hashmap_iter *iter;
+    for (iter = hashmap_iter(map); iter; iter = hashmap_iter_next(map, iter)) {
         entry_struct *entry = (entry_struct *)entry_hashmap_iter_get_key(iter);
         add_parsed_name(entry);
 
         list[cnt] = entry;
         cnt++;
     }
+    if (cnt != num){
+        save_exception(rb_eRuntimeError, "Processed entries %zu != map entries %zu", cnt, num);
+        free(list);
+        return 0;
+    }
 
-    qsort(list, num, sizeof(entry_struct *), (compare_fn)&entry_lexical_comparator);
+    qsort(list, cnt, sizeof(entry_struct *), (compare_fn)&entry_lexical_comparator);
+    *sorted_entries = list;
+    return 1;
+}
 
-
+VALUE entries_to_string(entry_struct **sorted_entries, size_t entries_count){
     VALUE rv = rb_str_new("", 0);
 
-    char *previous_name = NULL;
-    size_t previous_name_len = 0;
     entry_struct *previous = NULL;
 
-    for(size_t i = 0; i < num; i ++){
-        entry_struct *entry = list[i];
-        if (!previous_name ||
-                previous_name_len != entry->name_len ||
-                strncmp(entry->name, previous_name, entry->name_len) != 0) {
-            previous_name = entry->name;
-            previous_name_len = entry->name_len;
+    for(size_t i = 0; i < entries_count; i ++){
+        entry_struct *entry = sorted_entries[i];
+        if (!previous || previous->name_len != entry->name_len || strncmp(entry->name, previous->name, entry->name_len) != 0) {
             previous = entry;
             append_entry_head(rv, entry);
         }
@@ -453,7 +480,42 @@ VALUE method_to_metrics(VALUE UNUSED(self), VALUE data_list){
         append_entry(rv, entry);
     }
 
-    free(list);
+    return rv;
+}
+
+void entries_destroy(struct hashmap *map){
+    struct hashmap_iter *iter;
+    for (iter = hashmap_iter(map); iter; iter = hashmap_iter_next(map, iter)) {
+        entry_struct *entry = (entry_struct *)entry_hashmap_iter_get_key(iter);
+//        entry_free_func(entry); //TODO: entries have some stuff in them
+        free(entry);
+    }
+}
+
+VALUE method_to_metrics(VALUE UNUSED(self), VALUE file_list){
+    struct hashmap map;
+    hashmap_init(&map, (size_t (*)(const void *))hashmap_hash_entry, (int (*)(const void *, const void *))hashmap_compare_entry, 1000);
+
+    if (!aggregate_files(&map, file_list)){ // all entries in map are now copies that need to be disposed
+        hashmap_destroy(&map);
+        raise_last_exception();
+        return Qnil;
+    }
+
+    entry_struct **sorted_entries;
+
+    if (!sort_map_entries(&map, &sorted_entries)){
+        entries_destroy(&map);
+        hashmap_destroy(&map);
+
+        raise_last_exception();
+        return Qnil;
+    }
+
+    VALUE rv = entries_to_string(sorted_entries, hashmap_size(&map));
+
+    free(sorted_entries);
+    entries_destroy(&map);
     hashmap_destroy(&map);
     return rv;
 }
