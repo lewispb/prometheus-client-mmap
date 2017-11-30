@@ -1,5 +1,7 @@
 #include <ruby.h>
 #include <ruby/intern.h>
+#include <fcntl.h>
+#include <errno.h>
 
 #include <unused.h>
 #include <value_access.h>
@@ -35,93 +37,19 @@ void save_exception(VALUE exception, const char *fmt, ...){
     va_end(args);
 
     VALUE current_thread = rb_thread_current();
-    rb_thread_aset(current_thread, rb_intern("prometheus_last_exception"), exception);
-    rb_thread_aset(current_thread, rb_intern("prometheus_last_exception_message"), message);
+    rb_thread_local_aset(current_thread, rb_intern("prometheus_last_exception"), exception);
+    rb_thread_local_aset(current_thread, rb_intern("prometheus_last_exception_message"), message);
 }
 
 void raise_last_exception(){
     VALUE current_thread = rb_thread_current();
-    VALUE exception = rb_thread_aref(current_thread, rb_intern("prometheus_last_exception"));
-    VALUE message = rb_thread_aref(current_thread, rb_intern("prometheus_last_exception_message"));
+    VALUE exception = rb_thread_local_aref(current_thread, rb_intern("prometheus_last_exception"));
+    VALUE message = rb_thread_local_aref(current_thread, rb_intern("prometheus_last_exception_message"));
     if (exception != Qnil) {
-        rb_raise(exception, StringValueCStr(message));
+        rb_raise(exception, "%s", StringValueCStr(message));
     }
 }
 
-typedef struct {
-    VALUE name;
-    VALUE metric;
-    VALUE labels;
-} parsed_entries;
-
-parsed_entries fast_json_parse(char* json, size_t json_size){
-    jsmn_parser parser;
-    jsmn_init(&parser);
-
-    jsmntok_t t[128];
-    int r = jsmn_parse(&parser, json, json_size, t, sizeof(t)/sizeof(t[0]));
-
-    if (r < 3) {
-        return (parsed_entries){}; //TODO: better handle this case
-    }
-
-    VALUE labels = rb_hash_new();
-    int label_cnt = (r-5)/2;
-    //TODO: (r - 4) % 2 == 0
-
-    for(int i = 0; i < label_cnt; i++){
-        int key = 4 + i;
-        int val = 5 + label_cnt + i;
-        //TODO: add type checks
-
-        if (strncmp("null", json + t[val].start, min(4, t[val].end - t[val].start)) == 0) {
-            rb_hash_aset(labels, token_to_s(json, &t[key]), Qnil);
-        } else {
-            rb_hash_aset(labels, token_to_s(json, &t[key]), token_to_s(json, &t[val]));
-        }
-    }
-
-    return (parsed_entries) { .name = token_to_s(json, &t[1]), .metric = token_to_s(json, &t[2]), .labels = labels };
-}
-
-
-
-VALUE method_fast_entries(VALUE UNUSED(self), VALUE _data){
-    Check_Type(_data, T_STRING);
-
-    char *data = StringValuePtr(_data);
-    uint64_t data_len = RSTRING_LEN(_data);
-
-    uint32_t used;
-    memcpy(&used, data, sizeof(uint32_t));
-
-    uint32_t pos = START_POSITION;
-
-    while (pos < used && (pos + 2*sizeof(uint32_t)) < data_len) {
-        uint32_t encoded_len, first_bytes;
-        memcpy(&encoded_len, data + pos, sizeof(uint32_t));
-        pos += sizeof(uint32_t);
-
-        memcpy(&first_bytes, data + pos, sizeof(uint32_t));
-        if (encoded_len == 0 || first_bytes == 0){
-            pos += 8;
-            continue; // do not parse empty data
-        }
-
-        uint32_t value_offset = encoded_len + padding_length(encoded_len);
-        parsed_entries en = fast_json_parse(data + pos, encoded_len);
-
-        double value;
-        pos += value_offset;
-        memcpy(&value, data + pos, sizeof(double));
-
-        rb_yield_values(4, en.name, en.metric, en.labels, DBL2NUM(value));
-
-        pos += sizeof(double);
-    }
-
-    return Qnil;
-}
 
 #include <hashmap.h>
 
@@ -197,22 +125,24 @@ int hashmap_compare_entry(const entry_struct *a, const entry_struct *b)
 }
 
 typedef struct {
-    FILE fd;
+    FILE *fd;
     size_t length;
     char *path;
 
     // Information processed from file path
     ID multiprocess_mode;
     ID type;
-    VALUE PID;
+    VALUE pid;
 } file_t;
 
 
 int file_open(file_t *file, const char *filepath){
     file->fd = fopen(filepath, "r");
-    memcpy(&file->path, filepath, strlen(filepath));
+    size_t filepath_len = strlen(filepath);
+    file->path = malloc(filepath_len);
+    memcpy(file->path, filepath, filepath_len + 1);
 
-    if (file->fd == null){
+    if (file->fd < 0){
         save_exception(rb_eArgError, "Can't open %s, errno: %d", filepath, errno);
 
         return 0;
@@ -224,7 +154,7 @@ int file_open(file_t *file, const char *filepath){
 
         return 0;
     }
-    file->length = ftell(fd);
+    file->length = ftell(file->fd);
 
     // go to start
     if (fseek(file->fd, 0L, SEEK_SET) != 0) {
@@ -273,21 +203,18 @@ int read_from_file(const file_t *source, buffer_t *data){
         data->capacity = source->length;
     }
 
-    data->size = fread(data->buffer, sizeof(char), bufsize, source->fd);
+    data->size = fread(data->buffer, sizeof(char), source->length, source->fd);
 
-    if (fseek(file->fd, 0L, SEEK_SET) != 0) {
-        fclose(file->fd);
-        save_exception(rb_eIOError, "Can't fseek %zu, errno: %d", 0, errno);
-
-        return 0;
-    }
     return 1;
 }
 
-entry_struct *entry_alloc_func(const entry_struct *entry){
+entry_struct *copy_entry(const entry_struct *entry){
     entry_struct *copied = (entry_struct *)malloc(sizeof(entry_struct)); //TODO: check malloc
-
     memcpy(copied, entry, sizeof(entry_struct));
+
+    copied->json = malloc(entry->json_size);
+    memcpy(copied->json, entry->json, entry->json_size);
+
     return (void *)copied;
 }
 
@@ -296,14 +223,13 @@ void entry_free_func(void *key){
 }
 
 
-
-void merge_entry(entry_struct *found, const entry_struct *entry, ID multiprocess_mode, ID type){
-    if (type == sym_gauge){
-        if (multiprocess_mode == sym_min){
-            found->value = minv(found->value, entry->value);
-        } else if (multiprocess_mode == sym_max) {
-            found->value = maxv(found->value, entry->value);
-        } else if (multiprocess_mode == sym_livesum) {
+void merge_entry(entry_struct *found, const entry_struct *entry){
+    if (entry->type == sym_gauge){
+        if (entry->multiprocess_mode == sym_min){
+            found->value = min(found->value, entry->value);
+        } else if (entry->multiprocess_mode == sym_max) {
+            found->value = max(found->value, entry->value);
+        } else if (entry->multiprocess_mode == sym_livesum) {
             found->value += entry->value;
         } else {
             found->value += entry->value; //TODO: this shouldn't happen
@@ -313,57 +239,38 @@ void merge_entry(entry_struct *found, const entry_struct *entry, ID multiprocess
     }
 }
 
-void process_entry(struct hashmap *map, const entry_struct *entry, ID multiprocess_mode, ID type){
+void process_entry(struct hashmap *map, const entry_struct *entry){
     entry_struct *found = entry_hashmap_get(map, entry);
     if (found){
-        merge_entry(found, entry, multiprocess_mode, type);
+        merge_entry(found, entry);
     } else {
-        entry_struct *copy = entry_alloc_func(entry);
-        entry_hashmap_put(map, copy, copy);
+        entry_struct *copy = copy_entry(entry);
+        entry_hashmap_put(map, copy, copy); // use the hashmap like hashset actually
     }
 }
 
 int file_open_from_params(file_t *file, VALUE params){
-    if (rb_ary_length(params) != 5){
-        save_exception(rb_eArgError, "wrong number of arguments %lu instead of 5", rb_ary_length(params));
+    if (RARRAY_LEN(params) != 5){
+        save_exception(rb_eArgError, "wrong number of arguments %lu instead of 5", RARRAY_LEN(params));
         return 0;
     }
 
-    VALUE filepath = rb_ary_at(1);
+    VALUE filepath = rb_ary_entry(params, 1);
 
-    file->multiprocess_mode = rb_sym2id(rb_ary_at(2));
-    file->type = rb_sym2id(rb_ary_at(3));
-    file->pid = rb_ary_at(4);
+    file->multiprocess_mode = rb_sym2id(rb_ary_entry(params, 2));
+    file->type = rb_sym2id(rb_ary_entry(params, 3));
+    file->pid = rb_ary_entry(params, 4);
 
     return file_open(file, StringValueCStr(filepath));
 }
 
-int process_file(file_t *file, struct hashmap *map, buffer_t *reading_buffer){
-    file_t file;
-    if (!file_open(&file, filepath))    {
-        return 0;
-    }
-
-    if (read_from_file(reading_buffer, file)){
-
-    } else {
-        file_close(&file);
-        return 0;
-    }
-
-    if (!file_close(&file)){
-        return 0;
-    }
-    return 1;
-}
-
-int process_buffer(file_t *file_info, buffer_t *source){
+int process_buffer(file_t *file_info, buffer_t *source, struct hashmap *map){
     if (source->size < START_POSITION) {
         // notrhing to read
         return 1;
     }
     uint32_t used;
-    memcpy(&used, source->data, sizeof(uint32_t));
+    memcpy(&used, source->buffer, sizeof(uint32_t));
 
     if (used > source->size){
         //TODO: add custom parsing error
@@ -375,34 +282,34 @@ int process_buffer(file_t *file_info, buffer_t *source){
     uint32_t pos = START_POSITION;
     while (pos + sizeof(uint32_t) < used) {
         uint32_t encoded_len;
-        memcpy(&encoded_len, source.data + pos, sizeof(uint32_t));
+        memcpy(&encoded_len, source->buffer + pos, sizeof(uint32_t));
         pos += sizeof(uint32_t);
 
         uint32_t value_offset = encoded_len + padding_length(encoded_len);
 
-        if (pos + value_offset + sizeof(double) < used) {
+        if (pos + value_offset + sizeof(double) > used) {
             //TODO: add custom parsing error
             save_exception(rb_eRuntimeError, "source file %s corrupted, used %u < stored data length %u",
-                        used, pos + value_offset + sizeof(double));
+                        file_info->path, used, pos + value_offset + sizeof(double));
             return 0;
         }
 
-        entry_struct entry = entry_new(source.data + pos, encoded_len, 0, 0.0);
+        entry_struct entry = entry_new(source->buffer + pos, encoded_len, 0, 0.0);
 
-        entry.multiprocess_mode = multiprocess_mode;
-        entry.pid = pid;
-        entry.type = type;
+        entry.multiprocess_mode = file_info->multiprocess_mode;
+        entry.pid = file_info->pid;
+        entry.type = file_info->type;
 
-        *(entry.json + encoded_len) = '\0';
+        *(entry.json + encoded_len) = '\0'; // TODO: NONO
 
-        uint32_t value_offset = encoded_len + padding_length(encoded_len);
         pos += value_offset;
-        memcpy(&entry.value, source.data + pos, sizeof(double)); //too
+        memcpy(&entry.value, source->buffer + pos, sizeof(double)); //too
 
-        process_entry(map, &entry, multiprocess_mode, type);
+        process_entry(map, &entry);
 
         pos += sizeof(double);
     }
+    return 1;
 }
 
 int not_null(const entry_struct *entry, const jsmntok_t *t){
@@ -491,18 +398,20 @@ VALUE method_to_metrics(VALUE UNUSED(self), VALUE data_list){
     struct hashmap map;
     hashmap_init(&map, (size_t (*)(const void *))hashmap_hash_entry, (int (*)(const void *, const void *))hashmap_compare_entry, 1000);
 
+    buffer_t reading_buffer = (buffer_t) { .buffer = NULL };
     for(int i =0; i< RARRAY_LEN(data_list); i++){
-        VALUE data_inner = RARRAY_PTR(data_list)[i];
-        VALUE data = RARRAY_PTR(data_inner)[0]; //TODO: handle less than 4 items
-        VALUE filepath = RARRAY_PTR(data_inner)[1];
+        VALUE params = RARRAY_PTR(data_list)[i];
+        file_t file;
 
-        ID multiprocess_mode = rb_sym2id(RARRAY_PTR(data_inner)[2]);
-        ID type = rb_sym2id(RARRAY_PTR(data_inner)[3]);
-        VALUE pid = RARRAY_PTR(data_inner)[4];
+        if (file_open_from_params(&file, params)
+            && read_from_file(&file, &reading_buffer)
+            && process_buffer(&file, &reading_buffer, &map)) {
 
-        to_metrics(&map, filepath, multiprocess_mode, type, pid);
+        } else {
+            raise_last_exception();
+        }
     }
-//
+
     struct hashmap_iter *iter;
 
     size_t num = hashmap_size(&map);
@@ -520,7 +429,9 @@ VALUE method_to_metrics(VALUE UNUSED(self), VALUE data_list){
         cnt++;
     }
 
+
     qsort(list, num, sizeof(entry_struct *), (compare_fn)&entry_lexical_comparator);
+
 
     VALUE rv = rb_str_new("", 0);
 
@@ -546,8 +457,6 @@ VALUE method_to_metrics(VALUE UNUSED(self), VALUE data_list){
 }
 
 
-
-
 void Init_fast_mmaped_file() {
     sym_gauge = rb_intern("gauge");
     sym_min = rb_intern("min");
@@ -558,7 +467,6 @@ void Init_fast_mmaped_file() {
     sym_key_name = rb_intern("__key_name");
 
     MMAPED_FILE = rb_define_module("FastMmapedFile");
-    rb_define_singleton_method(MMAPED_FILE, "fast_entries", method_fast_entries, 1);
     rb_define_singleton_method(MMAPED_FILE, "to_metrics", method_to_metrics, 1);
 
     rb_define_method(MMAPED_FILE, "get_double", method_get_double, 1);
