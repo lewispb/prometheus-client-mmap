@@ -13,7 +13,9 @@ void save_exception(VALUE exception, const char *fmt, ...){
     rb_thread_local_aset(current_thread, rb_intern("prometheus_last_exception_message"), message);
 }
 
-void raise_last_exception(){
+
+
+NORETURN(void raise_last_exception()){
     VALUE current_thread = rb_thread_current();
     VALUE exception = rb_thread_local_aref(current_thread, rb_intern("prometheus_last_exception"));
     VALUE message = rb_thread_local_aref(current_thread, rb_intern("prometheus_last_exception_message"));

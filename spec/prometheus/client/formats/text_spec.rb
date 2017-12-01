@@ -120,7 +120,7 @@ describe Prometheus::Client::Formats::Text do
       Prometheus::Client::MmapedValue.class_variable_set(:@@files, {})
     end
 
-    context 'pid provider returns compound ID',:temp_metrics_dir, :sample_metrics do
+    context 'pid provider returns compound ID', :temp_metrics_dir, :sample_metrics do
       before do
         allow(Prometheus::Client.configuration).to receive(:pid_provider).and_return(-> { 'pid_provider_id_1' })
         # Prometheus::Client::MmapedValue.class_variable_set(:@@files, {})

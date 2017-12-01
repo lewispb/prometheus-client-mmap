@@ -20,7 +20,7 @@
        __typeof__ (b) _b = (b); \
      _a > _b ? _a : _b; })
 
-void raise_last_exception();
+NORETURN(void raise_last_exception());
 void save_exception(VALUE exception, const char *fmt, ...);
 
 #endif
