@@ -5,9 +5,9 @@
 
 int file_open(file_t *file, const char *filepath){
     file->fd = fopen(filepath, "r");
-    size_t filepath_len = strlen(filepath);
+    size_t filepath_len = strlen(filepath) + sizeof(char);
     file->path = malloc(filepath_len);
-    memcpy(file->path, filepath, filepath_len + 1);
+    memcpy(file->path, filepath, filepath_len);
 
     if (file->fd == NULL){
         save_exception(rb_eArgError, "Can't open %s, errno: %d", filepath, errno);

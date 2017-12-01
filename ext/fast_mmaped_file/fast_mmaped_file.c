@@ -76,6 +76,7 @@ VALUE method_to_metrics(VALUE UNUSED(self), VALUE file_list){
 
     VALUE rv = entries_to_string(sorted_entries, hashmap_size(&map));
 
+    RB_GC_GUARD(file_list);
     free(sorted_entries);
     entries_destroy(&map);
     hashmap_destroy(&map);
