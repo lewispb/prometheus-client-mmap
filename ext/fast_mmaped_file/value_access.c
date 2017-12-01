@@ -10,7 +10,7 @@
 #include "mmap.h"
 #include "value_access.h"
 
-int open_and_extend_file(mm_ipc *i_mm, size_t len) {
+static int open_and_extend_file(mm_ipc *i_mm, size_t len) {
     int fd;
 
     if ((fd = open(i_mm->t->path, i_mm->t->smode)) == -1) {
@@ -30,7 +30,7 @@ int open_and_extend_file(mm_ipc *i_mm, size_t len) {
     return fd;
 }
 
-void expand(mm_ipc *i_mm, size_t len) {
+static void expand(mm_ipc *i_mm, size_t len) {
     if (len < i_mm->t->len) {
         rb_raise(rb_eArgError, "Can't reduce the size of mmap");
     }
@@ -59,7 +59,7 @@ void expand(mm_ipc *i_mm, size_t len) {
     i_mm->t->real = len;
 }
 
-void save_entry(mm_ipc *i_mm, uint32_t offset, VALUE key, VALUE value){
+static void save_entry(mm_ipc *i_mm, size_t offset, VALUE key, VALUE value){
     uint32_t key_length = (uint32_t)RSTRING_LEN(key);
 
     char *pos = (char *)i_mm->t->addr + offset;
@@ -70,11 +70,43 @@ void save_entry(mm_ipc *i_mm, uint32_t offset, VALUE key, VALUE value){
     memmove(pos, StringValuePtr(key), key_length);
     pos += key_length;
 
-    memset(pos, ' ', padding_length(key_length));
+    memset(pos, ' ', padding_length(key_length)); //TODO: considder padding with /0
     pos += padding_length(key_length);
 
     double val = NUM2DBL(value);
     memcpy(pos, &val, sizeof(double));
+}
+
+
+static void save_value(mm_ipc *i_mm, VALUE _offset, VALUE value){
+    Check_Type(_offset, T_FIXNUM);
+    size_t offset = NUM2UINT(_offset);
+    if ((i_mm->t->real + sizeof(double)) <= offset) {
+        rb_raise(rb_eIndexError, "offset %zu out of string", offset);
+    }
+
+    if (i_mm->t->flag & MM_FROZEN) {
+        rb_error_frozen("mmap");
+    }
+
+    char *pos = (char *)i_mm->t->addr + offset;
+
+    double val = NUM2DBL(value);
+    memcpy(pos, &val, sizeof(double));
+}
+
+static VALUE load_value(mm_ipc *i_mm, VALUE _offset){
+    Check_Type(_offset, T_FIXNUM);
+    size_t offset = NUM2UINT(_offset);
+    if ((i_mm->t->real + sizeof(double)) <= offset) {
+        rb_raise(rb_eIndexError, "offset %zu out of string", offset);
+    }
+
+    char *pos = (char *)i_mm->t->addr + offset;
+
+    double value;
+    memcpy(&value, pos, sizeof(double));
+    return DBL2NUM(value);
 }
 
 inline uint32_t load_used(mm_ipc *i_mm) {
@@ -90,39 +122,7 @@ inline void save_used(mm_ipc *i_mm, uint32_t used) {
     *((uint32_t *)i_mm->t->addr) = used;
 }
 
-VALUE method_load_used(VALUE self) {
-    mm_ipc *i_mm;
-
-    GET_MMAP(self, i_mm, MM_MODIFY);
-    return UINT2NUM(load_used(i_mm));
-}
-
-VALUE method_save_used(VALUE self, VALUE value) {
-    Check_Type(value, T_FIXNUM);
-    mm_ipc *i_mm;
-
-    GET_MMAP(self, i_mm, MM_MODIFY);
-
-    if (i_mm->t->len < INITIAL_SIZE) {
-        expand(i_mm, INITIAL_SIZE);
-    }
-
-    save_used(i_mm, NUM2UINT(value));
-    return value;
-}
-
-VALUE method_add_entry(VALUE self, VALUE positions, VALUE key, VALUE value) {
-    Check_Type(positions, T_HASH);
-    Check_Type(key, T_STRING);
-
-    VALUE position = rb_hash_lookup(positions, key);
-    if (position != Qnil){
-        return position;
-    }
-
-    mm_ipc *i_mm;
-    GET_MMAP(self, i_mm, MM_MODIFY);
-
+static VALUE initialize_entry(mm_ipc *i_mm, VALUE positions, VALUE key, VALUE value){
     if (i_mm->t->flag & MM_FROZEN) {
         rb_error_frozen("mmap");
     }
@@ -139,25 +139,68 @@ VALUE method_add_entry(VALUE self, VALUE positions, VALUE key, VALUE value) {
     while (i_mm->t->len < (used + entry_length)) {
         expand(i_mm, i_mm->t->len * 2);
     }
-
     save_entry(i_mm, used, key, value);
     save_used(i_mm, used + entry_length);
+
     return rb_hash_aset(positions, key, INT2NUM(used + value_offset));
 }
 
-VALUE method_get_double(VALUE self, VALUE index) {
+VALUE method_fetch_entry(VALUE self, VALUE positions, VALUE key, VALUE default_value) {
+    Check_Type(positions, T_HASH);
+    Check_Type(key, T_STRING);
+
     mm_ipc *i_mm;
     GET_MMAP(self, i_mm, MM_MODIFY);
 
-    Check_Type(index, T_FIXNUM);
-    size_t idx = NUM2UINT(index);
+    VALUE position = rb_hash_lookup(positions, key);
 
-    if ((i_mm->t->real + sizeof(double)) <= idx) {
-        rb_raise(rb_eIndexError, "index %zu out of string", idx);
+    if (position != Qnil){
+        return load_value(i_mm, position);
     }
 
-    double tmp;
+    position = initialize_entry(i_mm, positions, key, default_value);
+    return load_value(i_mm, position);
+}
 
-    memcpy(&tmp, (char *)i_mm->t->addr + idx, sizeof(double));
-    return DBL2NUM(tmp);
+VALUE method_upsert_entry(VALUE self, VALUE positions, VALUE key, VALUE value) {
+    Check_Type(positions, T_HASH);
+    Check_Type(key, T_STRING);
+
+    mm_ipc *i_mm;
+    GET_MMAP(self, i_mm, MM_MODIFY);
+
+    VALUE position = rb_hash_lookup(positions, key);
+
+    if (position != Qnil){
+        save_value(i_mm, position, value);
+        return load_value(i_mm, position);
+    }
+
+    position = initialize_entry(i_mm, positions, key, value);
+    return load_value(i_mm, position);
+}
+
+VALUE method_load_used(VALUE self) {
+    mm_ipc *i_mm;
+
+    GET_MMAP(self, i_mm, MM_MODIFY);
+    return UINT2NUM(load_used(i_mm));
+}
+
+VALUE method_save_used(VALUE self, VALUE value) {
+    Check_Type(value, T_FIXNUM);
+    mm_ipc *i_mm;
+
+    GET_MMAP(self, i_mm, MM_MODIFY);
+
+    if (i_mm->t->flag & MM_FROZEN) {
+        rb_error_frozen("mmap");
+    }
+
+    if (i_mm->t->len < INITIAL_SIZE) {
+        expand(i_mm, INITIAL_SIZE);
+    }
+
+    save_used(i_mm, NUM2UINT(value));
+    return value;
 }

@@ -2,15 +2,20 @@
 #include <ruby/intern.h>
 #include <errno.h>
 
-#include <utils.h>
-#include <value_access.h>
-#include <globals.h>
+#include <sys/mman.h>
 
 #include <jsmn.h>
 #include <hashmap.h>
-#include <file_reading.h>
-#include <file_parsing.h>
-#include <rendering.h>
+
+
+#include "utils.h"
+#include "value_access.h"
+#include "globals.h"
+
+#include "file_reading.h"
+#include "file_parsing.h"
+#include "rendering.h"
+#include "mmap.h"
 
 VALUE MMAPED_FILE = Qnil;
 
@@ -94,8 +99,10 @@ void Init_fast_mmaped_file() {
     MMAPED_FILE = rb_define_module("FastMmapedFile");
     rb_define_singleton_method(MMAPED_FILE, "to_metrics", method_to_metrics, 1);
 
-    rb_define_method(MMAPED_FILE, "get_double", method_get_double, 1);
+    rb_define_alloc_func(MMAPED_FILE, mm_s_alloc);
     rb_define_method(MMAPED_FILE, "used", method_load_used, 0);
     rb_define_method(MMAPED_FILE, "used=", method_save_used, 1);
-    rb_define_method(MMAPED_FILE, "add_entry", method_add_entry, 3);
+    rb_define_method(MMAPED_FILE, "fetch_entry", method_fetch_entry, 3);
+    rb_define_method(MMAPED_FILE, "upsert_entry", method_upsert_entry, 3);
+
 }
