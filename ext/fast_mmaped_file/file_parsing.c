@@ -137,8 +137,7 @@ int process_buffer(file_t *file_info, buffer_t *source, struct hashmap *map){
     memcpy(&used, source->buffer, sizeof(uint32_t));
 
     if (used > source->size){
-        //TODO: add custom parsing error
-        save_exception(rb_eRuntimeError, "source file %s corrupted, used %u > file size %u",
+        save_exception(prom_eParsingError, "source file %s corrupted, used %u > file size %u",
             file_info->path, used, source->size);
         return 0;
     }
@@ -152,8 +151,7 @@ int process_buffer(file_t *file_info, buffer_t *source, struct hashmap *map){
         uint32_t value_offset = encoded_len + padding_length(encoded_len);
 
         if (pos + value_offset + sizeof(double) > used) {
-            //TODO: add custom parsing error
-            save_exception(rb_eRuntimeError, "source file %s corrupted, used %u < stored data length %u",
+            save_exception(prom_eParsingError, "source file %s corrupted, used %u < stored data length %u",
                         file_info->path, used, pos + value_offset + sizeof(double));
             return 0;
         }

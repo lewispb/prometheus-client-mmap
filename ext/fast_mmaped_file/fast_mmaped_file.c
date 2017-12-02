@@ -95,6 +95,8 @@ void Init_fast_mmaped_file() {
     sym_pid = rb_intern("pid");
     sym_samples = rb_intern("samples");
 
+    prom_eParsingError = rb_define_class("ParsingError", rb_eRuntimeError);
+
     MMAPED_FILE = rb_define_class("FastMmapedFile", rb_cObject);
     rb_define_const(MMAPED_FILE, "MAP_SHARED", INT2FIX(MAP_SHARED));
 
