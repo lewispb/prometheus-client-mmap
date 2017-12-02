@@ -37,6 +37,9 @@ builder:centos_7:
     - /usr/local/rvm/bin/rvm 2.4 do gem install bundler rake
     - /usr/local/rvm/bin/rvm 2.4 do bundle install -j $(nproc)
     - /usr/local/rvm/bin/rvm 2.4 do rake compile
+   script:
+    - /usr/local/rvm/bin/rvm 2.4 do rake spec
+
 
 fuzzbert:
   image: ruby:2.4
