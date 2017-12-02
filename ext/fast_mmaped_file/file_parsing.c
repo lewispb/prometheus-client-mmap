@@ -1,3 +1,4 @@
+#include <ruby.h>
 #include <hashmap.h>
 #include <file_format.h>
 #include <globals.h>

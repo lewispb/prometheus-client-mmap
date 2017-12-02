@@ -27,7 +27,7 @@ module Prometheus
         end
 
         def pid
-          parts[2..-1].join('_')
+          (parts[2..-1] || []).join('_')
         end
 
         def multiprocess_mode

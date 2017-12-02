@@ -20,7 +20,6 @@ module MmapedFileHelper
       positions[encoded] = pos
       assert_equals(f.fetch_entry(positions, encoded, value - 1), value)
     end
-    exit 1
 
     f.upsert_entry(positions, 'key', 0.1)
     assert_equals(f.fetch_entry(positions, 'key', 0), 0.1)
