@@ -52,8 +52,8 @@ int file_open_from_params(file_t *file, VALUE params){
 
     VALUE filepath = rb_ary_entry(params, 0);
 
-    file->multiprocess_mode = RB_SYM2ID(rb_ary_entry(params, 1));
-    file->type = RB_SYM2ID(rb_ary_entry(params, 2));
+    file->multiprocess_mode = rb_sym2id(rb_ary_entry(params, 1));
+    file->type = rb_sym2id(rb_ary_entry(params, 2));
     file->pid = rb_ary_entry(params, 3);
 
     return file_open(file, StringValueCStr(filepath));
