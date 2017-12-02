@@ -1,7 +1,8 @@
-#include "file_reading.h"
+#include <ruby.h>
 #include <fcntl.h>
 #include <errno.h>
-#include <utils.h>
+#include "utils.h"
+#include "file_reading.h"
 
 static int file_open(file_t *file, const char *filepath){
     file->fd = fopen(filepath, "r");
@@ -51,8 +52,8 @@ int file_open_from_params(file_t *file, VALUE params){
 
     VALUE filepath = rb_ary_entry(params, 0);
 
-    file->multiprocess_mode = rb_sym2id(rb_ary_entry(params, 1));
-    file->type = rb_sym2id(rb_ary_entry(params, 2));
+    file->multiprocess_mode = RB_SYM2ID(rb_ary_entry(params, 1));
+    file->type = RB_SYM2ID(rb_ary_entry(params, 2));
     file->pid = rb_ary_entry(params, 3);
 
     return file_open(file, StringValueCStr(filepath));
