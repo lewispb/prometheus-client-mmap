@@ -1,16 +1,16 @@
 #include <ruby.h>
 #include <hashmap.h>
-#include <file_format.h>
-#include <globals.h>
-#include <utils.h>
 #include <jsmn.h>
+#include "file_format.h"
+#include "globals.h"
+#include "utils.h"
 #include "file_parsing.h"
 
 HASHMAP_FUNCS_CREATE(entry, const entry_struct, entry_struct)
 
 typedef int (*compare_fn) (const void *a, const void *b);
 
-size_t hashmap_hash_entry(const entry_struct *entry){
+static size_t hashmap_hash_entry(const entry_struct *entry){
 	size_t hash = 0;
 
 	for (size_t i = 0; i < entry->json_size; i++) {
@@ -24,7 +24,7 @@ size_t hashmap_hash_entry(const entry_struct *entry){
 	return hash;
 }
 
-int hashmap_compare_entry(const entry_struct *a, const entry_struct *b)
+static int hashmap_compare_entry(const entry_struct *a, const entry_struct *b)
 {
     if (a->json_size != b->json_size){
         return -1;
@@ -37,7 +37,7 @@ int hashmap_compare_entry(const entry_struct *a, const entry_struct *b)
 	return strncmp(a->json, b->json, a->json_size);
 }
 
-entry_struct *copy_entry(const entry_struct *entry){
+static entry_struct *copy_entry(const entry_struct *entry){
     entry_struct *copied = (entry_struct *)malloc(sizeof(entry_struct));
     if (copied == NULL) {
         return NULL;
@@ -55,12 +55,12 @@ entry_struct *copy_entry(const entry_struct *entry){
     return copied;
 }
 
-void entry_free(entry_struct *entry){
+static void entry_free(entry_struct *entry){
     free(entry->json);
     free(entry);
 }
 
-void merge_entry(entry_struct *found, const entry_struct *entry){
+static void merge_entry(entry_struct *found, const entry_struct *entry){
     if (entry->type == sym_gauge){
         if (entry->multiprocess_mode == sym_min){
             found->value = min(found->value, entry->value);
@@ -76,7 +76,7 @@ void merge_entry(entry_struct *found, const entry_struct *entry){
     }
 }
 
-int process_entry(struct hashmap *map, const entry_struct *entry){
+static int process_entry(struct hashmap *map, const entry_struct *entry){
     entry_struct *found = entry_hashmap_get(map, entry);
     if (found){
         merge_entry(found, entry);
@@ -95,7 +95,7 @@ inline entry_struct entry_new(char* json, size_t json_size, double value, uint32
     return (entry_struct) { .json = json, .json_size = json_size, .pid = pid, .value = value, .name_len = 0 };
 }
 
-void add_parsed_name(entry_struct *entry){
+static void add_parsed_name(entry_struct *entry){
     jsmn_parser parser;
     jsmn_init(&parser);
 
@@ -110,12 +110,10 @@ void add_parsed_name(entry_struct *entry){
     entry->name_len = t[1].end - t[1].start;
 }
 
-int entry_lexical_comparator(const entry_struct **a, const entry_struct **b){
+static int entry_lexical_comparator(const entry_struct **a, const entry_struct **b){
     size_t min_length = min((*a)->json_size, (*b)->json_size);
     return strncmp((*a)->json, (*b)->json, min_length);
 }
-
-// public functions
 
 void hashmap_setup(struct hashmap *map){
   hashmap_init(map, (size_t (*)(const void *))hashmap_hash_entry, (int (*)(const void *, const void *))hashmap_compare_entry, 1000);

@@ -3,7 +3,7 @@
 #include <errno.h>
 #include <utils.h>
 
-int file_open(file_t *file, const char *filepath){
+static int file_open(file_t *file, const char *filepath){
     file->fd = fopen(filepath, "r");
     size_t filepath_len = strlen(filepath) + sizeof(char);
     file->path = malloc(filepath_len);
