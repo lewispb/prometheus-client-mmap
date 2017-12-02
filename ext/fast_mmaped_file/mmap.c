@@ -198,7 +198,7 @@ VALUE mm_init(VALUE obj, VALUE fname) {
         if (rb_safe_level() > 0 && OBJ_TAINTED(fname)) {
             rb_raise(rb_eSecurityError, "Insecure operation");
         }
-        rb_secure(4);
+        rb_secure(1);
     }
 
     vscope = MAP_SHARED;
