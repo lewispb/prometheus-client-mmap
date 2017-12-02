@@ -9,6 +9,7 @@ extern ID sym_gauge;
 extern ID sym_pid;
 extern ID sym_samples;
 
-extern prom_eParsingError;
+extern VALUE prom_eParsingError;
+
 
 #endif

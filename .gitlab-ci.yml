@@ -42,7 +42,7 @@ fuzzbert:
   variables:
     prometheus_multiproc_dir: tmp/
   script:
-    - fuzzbert fuzz/**/fuzz_*.rb --handler VerboseHandler --limit 100000
+    - fuzzbert fuzz/**/fuzz_*.rb --handler PrintAndExitHandler --limit 100000
 
 cache:
   paths:

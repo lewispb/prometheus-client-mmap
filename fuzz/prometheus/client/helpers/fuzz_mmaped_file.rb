@@ -2,6 +2,7 @@ require 'fuzzbert'
 require 'tempfile'
 require 'prometheus/client'
 require 'prometheus/client/helper/mmaped_file'
+require 'fast_mmaped_file'
 
 module MmapedFileHelper
   def self.assert_equals(a, b)
@@ -17,26 +18,29 @@ module MmapedFileHelper
     f.entries(true).each do |data, encoded_len, value_offset, pos|
       encoded, value = data.unpack(format('@4A%d@%dd', encoded_len, value_offset))
       positions[encoded] = pos
-      assert_equals(f.get_double(pos), value)
+      assert_equals(f.fetch_entry(positions, encoded, value - 1), value)
     end
+    exit 1
 
-    f.add_entry(positions, 'key', 0.1)
-    assert_equals(f.get_double(positions['key']), 0.1)
+    f.upsert_entry(positions, 'key', 0.1)
+    assert_equals(f.fetch_entry(positions, 'key', 0), 0.1)
 
-    f.add_entry(positions, 'key2', 0.2)
-    assert_equals(f.get_double(positions['key2']), 0.2)
+    f.upsert_entry(positions, 'key2', 0.2)
+    assert_equals(f.fetch_entry(positions, 'key2', 0), 0.2)
   rescue Prometheus::Client::Helper::EntryParser::ParsingError
+  rescue PrometheusParsingError
   ensure
     f.close
   end
 end
 
-class VerboseHandler
+class PrintAndExitHandler
   def handle(error_data)
     puts error_data[:id]
     p error_data[:data]
     puts error_data[:pid]
     puts error_data[:status]
+    Process.exit(1)
   end
 end
 
