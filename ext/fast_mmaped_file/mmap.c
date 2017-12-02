@@ -225,7 +225,7 @@ VALUE mm_init(VALUE obj, VALUE fname) {
 
     if (size == 0 && (smode & O_RDWR)) {
         if (lseek(fd, i_mm->t->incr - 1, SEEK_END) == -1) {
-            rb_raise(rb_eIOError, "Can't lseek %lu", i_mm->t->incr - 1);
+            rb_raise(rb_eIOError, "Can't lseek %zu", i_mm->t->incr - 1);
         }
         if (write(fd, "\000", 1) != 1) {
             rb_raise(rb_eIOError, "Can't extend %s", path);
