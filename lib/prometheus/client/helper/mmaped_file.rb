@@ -1,18 +1,16 @@
 require 'prometheus/client/helper/entry_parser'
 require 'prometheus/client/helper/file_locker'
 require 'fast_mmaped_file'
-require 'mmap'
 
 module Prometheus
   module Client
     module Helper
-      class MmapedFile < Mmap
+      class MmapedFile < FastMmapedFile
         include EntryParser
-        include FastMmapedFile
 
         attr_reader :filepath, :size
 
-        def initialize(filepath, mode = 'r', protection = Mmap::MAP_SHARED, options = {})
+        def initialize(filepath, mode = 'r', protection = FastMmapedFile::MAP_SHARED, options = {})
           @filepath = filepath
 
           File.open(filepath, 'a+b') do |file|
@@ -20,7 +18,7 @@ module Prometheus
             @size = file.size
           end
 
-          super(filepath, mode, protection, options)
+          super(filepath, mode, protection)
         end
 
         def close
@@ -37,7 +35,7 @@ module Prometheus
 
         class << self
           def open(filepath)
-            MmapedFile.new(filepath, 'rw', Mmap::MAP_SHARED)
+            MmapedFile.new(filepath, 'rw', FastMmapedFile::MAP_SHARED)
           end
 
           def ensure_exclusive_file(file_prefix = 'mmaped_file')

@@ -20,6 +20,8 @@
 #define MMAP_RETTYPE void * 
 #endif
 
+#define EXP_INCR_SIZE 4096
+
 typedef struct {
     MMAP_RETTYPE addr;
     int smode, pmode, vscope;
@@ -45,5 +47,12 @@ typedef struct {
     if ((t_modify & MM_MODIFY) && (i_mm->t->flag & MM_FROZEN)) { \
         rb_error_frozen("mmap");                                 \
     }
+
+VALUE mm_s_alloc(VALUE obj);
+VALUE mm_s_new(int argc, VALUE *argv, VALUE obj);
+VALUE mm_init(int argc, VALUE *argv, VALUE obj);
+VALUE mm_aref_m(int argc, VALUE *argv, VALUE obj);
+VALUE mm_msync(int argc, VALUE *argv, VALUE obj);
+VALUE mm_unmap(VALUE obj);
 
 #endif

@@ -96,10 +96,18 @@ void Init_fast_mmaped_file() {
     sym_pid = rb_intern("pid");
     sym_samples = rb_intern("samples");
 
-    MMAPED_FILE = rb_define_module("FastMmapedFile");
+    MMAPED_FILE = rb_define_class("FastMmapedFile", rb_cObject);
+    rb_define_const(MMAPED_FILE, "MAP_SHARED", INT2FIX(MAP_SHARED));
+
     rb_define_singleton_method(MMAPED_FILE, "to_metrics", method_to_metrics, 1);
 
     rb_define_alloc_func(MMAPED_FILE, mm_s_alloc);
+    rb_define_singleton_method(MMAPED_FILE, "new", mm_s_new, -1);
+    rb_define_method(MMAPED_FILE, "initialize", mm_init, -1);
+    rb_define_method(MMAPED_FILE, "slice", mm_aref_m, -1);
+    rb_define_method(MMAPED_FILE, "sync", mm_msync, -1);
+    rb_define_method(MMAPED_FILE, "munmap", mm_unmap, 0);
+
     rb_define_method(MMAPED_FILE, "used", method_load_used, 0);
     rb_define_method(MMAPED_FILE, "used=", method_save_used, 1);
     rb_define_method(MMAPED_FILE, "fetch_entry", method_fetch_entry, 3);
