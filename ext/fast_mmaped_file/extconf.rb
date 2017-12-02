@@ -1,12 +1,16 @@
 require 'mkmf'
+require 'fileutils'
+
 $CFLAGS << ' -std=c99 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Werror'
 CONFIG['warnflags'].slice!(/ -Wdeclaration-after-statement/)
 
-VENDOR_DIR = File.join(File.expand_path(File.dirname(__FILE__)), '../../vendor/c')
-$INCFLAGS << " -I#{VENDOR_DIR}/jsmn -I#{VENDOR_DIR}/hashmap/src"
-$objs = %w[fast_mmaped_file.o file_parsing.o file_reading.o mmap.o rendering.o utils.o value_access.o]
-$objs << "#{VENDOR_DIR}/jsmn/jsmn.o"
-$objs << "#{VENDOR_DIR}/hashmap/src/hashmap.c"
+cwd = File.expand_path(File.dirname(__FILE__))
+vendor_dir = File.join(cwd, '../../vendor/c')
+src_dir = File.join(cwd, '../../ext/fast_mmaped_file')
+$INCFLAGS << " -I#{vendor_dir}/jsmn -I#{vendor_dir}/hashmap/src"
+
+src_files = %W[#{vendor_dir}/jsmn/jsmn.c #{vendor_dir}/hashmap/src/hashmap.c]
+FileUtils.cp(src_files, src_dir)
 
 dir_config('fast_mmaped_file')
 create_makefile('fast_mmaped_file')
