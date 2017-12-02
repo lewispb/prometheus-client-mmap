@@ -264,3 +264,4 @@ double hashmap_collisions_variance(const struct hashmap *map);
 
 
 #endif /* __HASHMAP_H__ */
+
