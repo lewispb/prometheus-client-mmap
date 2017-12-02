@@ -50,7 +50,7 @@ typedef struct {
 
 VALUE mm_s_alloc(VALUE obj);
 VALUE mm_s_new(int argc, VALUE *argv, VALUE obj);
-VALUE mm_init(int argc, VALUE *argv, VALUE obj);
+VALUE mm_init(VALUE obj, VALUE fname);
 VALUE mm_aref_m(int argc, VALUE *argv, VALUE obj);
 VALUE mm_msync(int argc, VALUE *argv, VALUE obj);
 VALUE mm_unmap(VALUE obj);

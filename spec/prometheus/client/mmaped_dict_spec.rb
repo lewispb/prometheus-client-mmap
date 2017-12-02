@@ -3,7 +3,7 @@ require 'tempfile'
 
 describe Prometheus::Client::MmapedDict do
   let(:tmp_file) { Tempfile.new('mmaped_dict') }
-  let(:tmp_mmaped_file) { Prometheus::Client::Helper::MmapedFile.open(tmp_file) }
+  let(:tmp_mmaped_file) { Prometheus::Client::Helper::MmapedFile.open(tmp_file.path) }
 
   after do
     tmp_mmaped_file.close

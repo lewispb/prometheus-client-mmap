@@ -7,7 +7,6 @@
 #include <jsmn.h>
 #include <hashmap.h>
 
-
 #include "utils.h"
 #include "value_access.h"
 #include "globals.h"
@@ -103,7 +102,7 @@ void Init_fast_mmaped_file() {
 
     rb_define_alloc_func(MMAPED_FILE, mm_s_alloc);
     rb_define_singleton_method(MMAPED_FILE, "new", mm_s_new, -1);
-    rb_define_method(MMAPED_FILE, "initialize", mm_init, -1);
+    rb_define_method(MMAPED_FILE, "initialize", mm_init, 1);
     rb_define_method(MMAPED_FILE, "slice", mm_aref_m, -1);
     rb_define_method(MMAPED_FILE, "sync", mm_msync, -1);
     rb_define_method(MMAPED_FILE, "munmap", mm_unmap, 0);

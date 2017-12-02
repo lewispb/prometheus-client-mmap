@@ -10,7 +10,7 @@ module Prometheus
 
         attr_reader :filepath, :size
 
-        def initialize(filepath, mode = 'r', protection = FastMmapedFile::MAP_SHARED, options = {})
+        def initialize(filepath)
           @filepath = filepath
 
           File.open(filepath, 'a+b') do |file|
@@ -18,7 +18,7 @@ module Prometheus
             @size = file.size
           end
 
-          super(filepath, mode, protection)
+          super(filepath)
         end
 
         def close
@@ -35,7 +35,7 @@ module Prometheus
 
         class << self
           def open(filepath)
-            MmapedFile.new(filepath, 'rw', FastMmapedFile::MAP_SHARED)
+            MmapedFile.new(filepath)
           end
 
           def ensure_exclusive_file(file_prefix = 'mmaped_file')
