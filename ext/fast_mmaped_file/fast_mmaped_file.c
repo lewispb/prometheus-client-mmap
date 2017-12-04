@@ -70,7 +70,7 @@ VALUE method_to_metrics(VALUE UNUSED(self), VALUE file_list){
         return Qnil;
     }
 
-    entry_struct **sorted_entries;
+    entry_t **sorted_entries;
 
     if (!sort_map_entries(&map, &sorted_entries)){
         entries_destroy(&map);
@@ -115,5 +115,4 @@ void Init_fast_mmaped_file() {
     rb_define_method(MMAPED_FILE, "used=", method_save_used, 1);
     rb_define_method(MMAPED_FILE, "fetch_entry", method_fetch_entry, 3);
     rb_define_method(MMAPED_FILE, "upsert_entry", method_upsert_entry, 3);
-
 }

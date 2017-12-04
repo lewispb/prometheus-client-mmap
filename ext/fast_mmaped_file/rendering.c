@@ -3,15 +3,15 @@
 #include <file_parsing.h>
 #include <utils.h>
 
-static int not_null(const entry_struct *entry, const jsmntok_t *t){
+static int not_null(const entry_t *entry, const jsmntok_t *t){
     return strncmp("null", entry->json + t->start, min(4, t->end - t->start)) != 0;
 }
 
-inline void append_token(VALUE string, const entry_struct *entry, const jsmntok_t *t){
+inline void append_token(VALUE string, const entry_t *entry, const jsmntok_t *t){
     rb_str_cat(string, entry->json + t->start, t->end - t->start); //TODO: add token sanity checks
 }
 
-static void append_entry(VALUE string, const entry_struct *entry){
+static void append_entry(VALUE string, const entry_t *entry){
     jsmn_parser parser;
     jsmn_init(&parser);
 
@@ -63,7 +63,7 @@ static void append_entry(VALUE string, const entry_struct *entry){
     rb_str_cat(string, value, written);
 }
 
-static void append_entry_head(VALUE string, const entry_struct *entry){
+static void append_entry_head(VALUE string, const entry_t *entry){
     static const char help_beg[] = "# HELP ";
     static const char help_fin[] = " Multiprocess metric\n";
 
@@ -80,13 +80,13 @@ static void append_entry_head(VALUE string, const entry_struct *entry){
     rb_str_cat(string, "\n", 1);
 }
 
-VALUE entries_to_string(entry_struct **sorted_entries, size_t entries_count){
+VALUE entries_to_string(entry_t **sorted_entries, size_t entries_count){
     VALUE rv = rb_str_new("", 0);
 
-    entry_struct *previous = NULL;
+    entry_t *previous = NULL;
 
     for(size_t i = 0; i < entries_count; i ++){
-        entry_struct *entry = sorted_entries[i];
+        entry_t *entry = sorted_entries[i];
         if (!previous || previous->name_len != entry->name_len || strncmp(entry->name, previous->name, entry->name_len) != 0) {
             previous = entry;
             append_entry_head(rv, entry);
