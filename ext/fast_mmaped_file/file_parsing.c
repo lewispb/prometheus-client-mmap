@@ -115,14 +115,15 @@ static int add_parsed_name(entry_t *entry) {
     jsmn_parser parser;
     jsmn_init(&parser);
 
-    jsmntok_t t[2] = {(jsmntok_t){}, (jsmntok_t){}};
-    jsmn_parse(&parser, entry->json, entry->json_size, t, 2);
+    jsmntok_t tokens[2];
+    memset(&tokens, 0,sizeof(tokens));
 
-    jsmntok_t *name_tok = &t[1];
+    jsmn_parse(&parser, entry->json, entry->json_size, tokens, 2);
+    jsmntok_t *name_token = &tokens[1];
 
-    if (name_tok->start < name_tok->end && name_tok->start > 0) {
-        entry->name = entry->json + name_tok->start;
-        entry->name_len = name_tok->end - name_tok->start;
+    if (name_token->start < name_token->end && name_token->start > 0) {
+        entry->name = entry->json + name_token->start;
+        entry->name_len = name_token->end - name_token->start;
         return 1;
     }
     return 0;
