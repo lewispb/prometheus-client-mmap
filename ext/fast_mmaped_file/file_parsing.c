@@ -1,7 +1,8 @@
-#include "file_parsing.h"
 #include <hashmap.h>
 #include <jsmn.h>
 #include <ruby.h>
+
+#include "file_parsing.h"
 #include "file_format.h"
 #include "globals.h"
 #include "utils.h"
@@ -29,7 +30,7 @@ static int hashmap_compare_entry(const entry_t *a, const entry_t *b) {
         return -1;
     }
 
-    if (is_pid_significant(a) && (rb_str_equal(a->pid, b->pid) == Qfalse)) {  // OPTIONAL TODO: optimize rb out
+    if (is_pid_significant(a) && (rb_str_equal(a->pid, b->pid) == Qfalse)) {
         return -1;
     }
 
@@ -90,11 +91,22 @@ static int process_entry(struct hashmap *map, const entry_t *entry) {
     return 1;
 }
 
-inline entry_t entry_new(char *json, size_t json_size, double value, uint32_t pid) {
-    return (entry_t){.json = json, .json_size = json_size, .pid = pid, .value = value, .name_len = 0};
+inline entry_t entry_new(buffer_t *source, uint32_t pos, uint32_t encoded_len, file_t *file_info) {
+    entry_t entry = (entry_t){
+     .json = source->buffer + pos,
+     .json_size = encoded_len,
+      .pid = file_info->pid,
+      .multiprocess_mode = file_info->multiprocess_mode,
+      .type = file_info->type,
+       .name_len = 0       };
+
+    uint32_t value_offset = encoded_len + padding_length(encoded_len);
+    memcpy(&entry.value, entry.json + value_offset, sizeof(double));
+
+    return entry;
 }
 
-static void add_parsed_name(entry_t *entry) {
+static int add_parsed_name(entry_t *entry) {
     jsmn_parser parser;
     jsmn_init(&parser);
 
@@ -102,11 +114,12 @@ static void add_parsed_name(entry_t *entry) {
     int r = jsmn_parse(&parser, entry->json, entry->json_size, t, 2);
 
     if (r < 1) {
-        // TODO: better handle this case
+        return 0;
     }
 
     entry->name = entry->json + t[1].start;
     entry->name_len = t[1].end - t[1].start;
+    return 1;
 }
 
 static int entry_lexical_comparator(const entry_t **a, const entry_t **b) {
@@ -154,14 +167,7 @@ int process_buffer(file_t *file_info, buffer_t *source, struct hashmap *map) {
                            file_info->path, used, pos + value_offset + sizeof(double));
             return 0;
         }
-
-        entry_t entry = entry_new(source->buffer + pos, encoded_len, 0, 0.0);
-
-        entry.multiprocess_mode = file_info->multiprocess_mode;
-        entry.pid = file_info->pid;
-        entry.type = file_info->type;
-
-        memcpy(&entry.value, entry.json + value_offset, sizeof(double));
+        entry_t entry = entry_new(source, pos, encoded_len, file_info);
 
         if (!process_entry(map, &entry)) {
             entries_destroy(map);
@@ -188,10 +194,10 @@ int sort_map_entries(const struct hashmap *map, entry_t ***sorted_entries) {
     struct hashmap_iter *iter;
     for (iter = hashmap_iter(map); iter; iter = hashmap_iter_next(map, iter)) {
         entry_t *entry = (entry_t *)entry_hashmap_iter_get_key(iter);
-        add_parsed_name(entry);
-
-        list[cnt] = entry;
-        cnt++;
+        if (add_parsed_name(entry)){
+            list[cnt] = entry;
+            cnt++;
+        }
     }
     if (cnt != num) {
         save_exception(rb_eRuntimeError, "Processed entries %zu != map entries %zu", cnt, num);

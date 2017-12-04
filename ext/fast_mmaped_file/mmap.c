@@ -3,8 +3,8 @@
 #include <ruby.h>
 #include <ruby/util.h>
 #include <sys/mman.h>
-#include <utils.h>
 
+#include "utils.h"
 #include "mmap.h"
 
 #if 0

@@ -1,5 +1,6 @@
-#include "utils.h"
 #include <ruby.h>
+
+#include "utils.h"
 
 void save_exception(VALUE exception, const char *fmt, ...) {
     va_list args;
