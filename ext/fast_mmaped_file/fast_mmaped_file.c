@@ -73,7 +73,6 @@ VALUE method_to_metrics(VALUE UNUSED(self), VALUE file_list) {
     entry_t **sorted_entries;
 
     if (!sort_map_entries(&map, &sorted_entries)) {
-        entries_destroy(&map);
         hashmap_destroy(&map);
 
         raise_last_exception();
@@ -84,7 +83,6 @@ VALUE method_to_metrics(VALUE UNUSED(self), VALUE file_list) {
 
     RB_GC_GUARD(file_list);
     free(sorted_entries);
-    entries_destroy(&map);
     hashmap_destroy(&map);
     return rv;
 }

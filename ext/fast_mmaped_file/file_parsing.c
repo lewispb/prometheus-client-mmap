@@ -11,24 +11,8 @@ HASHMAP_FUNCS_CREATE(entry, const entry_t, entry_t)
 
 typedef int (*compare_fn)(const void *a, const void *b);
 
-/*
- * This hash function is modified version of default hashmap.h hash function for string keys.
- * Since entry->json is non null terminated string the original method couldn't be used as is.
- * This is an implementation of the well-documented Jenkins one-at-a-time
- * hash function.
- */
 static size_t hashmap_hash_entry(const entry_t *entry) {
-    size_t hash = 0;
-
-    for (size_t i = 0; i < entry->json_size; i++) {
-        hash += *(const char *)(entry->json + i);
-        hash += (hash << 10);
-        hash ^= (hash >> 6);
-    }
-    hash += (hash << 3);
-    hash ^= (hash >> 11);
-    hash += (hash << 15);
-    return hash;
+    return hashmap_hash_string(entry->json);
 }
 
 static int hashmap_compare_entry(const entry_t *a, const entry_t *b) {
@@ -41,24 +25,6 @@ static int hashmap_compare_entry(const entry_t *a, const entry_t *b) {
     }
 
     return strncmp(a->json, b->json, a->json_size);
-}
-
-static entry_t *copy_entry(const entry_t *entry) {
-    entry_t *copied = (entry_t *)malloc(sizeof(entry_t));
-    if (copied == NULL) {
-        return NULL;
-    }
-    memcpy(copied, entry, sizeof(entry_t));
-
-    copied->json = malloc(entry->json_size);
-    if (copied->json == NULL) {
-        free(copied);
-        return NULL;
-    }
-
-    memcpy(copied->json, entry->json, entry->json_size);
-
-    return copied;
 }
 
 static void entry_free(entry_t *entry) {
@@ -82,32 +48,38 @@ static void merge_entry(entry_t *found, const entry_t *entry) {
     }
 }
 
-static int process_entry(struct hashmap *map, const entry_t *entry) {
+void merge_or_store(struct hashmap *map, entry_t *entry) {
     entry_t *found = entry_hashmap_get(map, entry);
     if (found) {
         merge_entry(found, entry);
+//        free(entry);
     } else {
-        entry_t *copy = copy_entry(entry);
-        if (copy == NULL) {
-            save_exception(rb_eNoMemError, "Failed copying metrics entry");
-            return 0;
-        }
-        entry_hashmap_put(map, copy, copy);  // use the hashmap like hashset actually
+        entry_hashmap_put(map, entry, entry);  // use the hashmap like hashset actually
     }
-    return 1;
 }
 
-inline entry_t entry_new(buffer_t *source, uint32_t pos, uint32_t encoded_len, file_t *file_info) {
-    entry_t entry;
-    memset(&entry, 0, sizeof(entry));
-    entry.json = source->buffer + pos;
-    entry.json_size = encoded_len;
-    entry.pid = file_info->pid;
-    entry.multiprocess_mode = file_info->multiprocess_mode;
-    entry.type = file_info->type;
+inline entry_t *entry_new(buffer_t *source, uint32_t pos, uint32_t encoded_len, file_t *file_info) {
+    entry_t *entry = calloc(1, sizeof(entry_t));
+    if (entry == NULL) {
+        return NULL;
+    }
 
-    uint32_t value_offset = encoded_len + padding_length(encoded_len);
-    memcpy(&entry.value, entry.json + value_offset, sizeof(double));
+    entry->json = malloc(encoded_len + 1);
+    if (entry->json == NULL) {
+        free(entry);
+        return NULL;
+    }
+
+    memcpy(entry->json, source->buffer + pos, encoded_len);
+    entry->json[encoded_len] = '\0';
+    entry->json_size = encoded_len;
+
+    entry->pid = file_info->pid;
+    entry->multiprocess_mode = file_info->multiprocess_mode;
+    entry->type = file_info->type;
+
+    char *value_ptr = source->buffer + pos + encoded_len + padding_length(encoded_len);
+    memcpy(&(entry->value), value_ptr, sizeof(double));
 
     return entry;
 }
@@ -138,14 +110,7 @@ static int entry_lexical_comparator(const entry_t **a, const entry_t **b) {
 void hashmap_setup(struct hashmap *map) {
     hashmap_init(map, (size_t(*)(const void *))hashmap_hash_entry,
                  (int (*)(const void *, const void *))hashmap_compare_entry, 1000);
-}
-
-void entries_destroy(struct hashmap *map) {
-    struct hashmap_iter *iter;
-    for (iter = hashmap_iter(map); iter; iter = hashmap_iter_next(map, iter)) {
-        entry_t *entry = (entry_t *)entry_hashmap_iter_get_key(iter);
-        entry_free(entry);
-    }
+    hashmap_set_key_alloc_funcs(map, NULL, (void (*)(void *))entry_free);
 }
 
 int process_buffer(file_t *file_info, buffer_t *source, struct hashmap *map) {
@@ -175,12 +140,14 @@ int process_buffer(file_t *file_info, buffer_t *source, struct hashmap *map) {
                            file_info->path, used, pos + value_offset + sizeof(double));
             return 0;
         }
-        entry_t entry = entry_new(source, pos, encoded_len, file_info);
 
-        if (!process_entry(map, &entry)) {
-            entries_destroy(map);
+        entry_t *entry = entry_new(source, pos, encoded_len, file_info);
+        if (entry == NULL) {
+            save_exception(rb_eNoMemError, "Failed creating metrics entry");
             return 0;
         }
+
+        merge_or_store(map, entry);
 
         pos += value_offset + sizeof(double);
     }

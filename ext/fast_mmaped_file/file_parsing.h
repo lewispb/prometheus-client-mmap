@@ -18,7 +18,6 @@ typedef struct {
 
 void hashmap_setup(struct hashmap *map);
 
-void entries_destroy(struct hashmap *map);
 int process_buffer(file_t *file_info, buffer_t *source, struct hashmap *map);
 int sort_map_entries(const struct hashmap *map, entry_t ***sorted_entries);
 
