@@ -2,8 +2,8 @@
 #include <fcntl.h>
 #include <ruby.h>
 
-#include "utils.h"
 #include "file_reading.h"
+#include "utils.h"
 
 static int file_open(file_t *file, const char *filepath) {
     file->fd = fopen(filepath, "r");

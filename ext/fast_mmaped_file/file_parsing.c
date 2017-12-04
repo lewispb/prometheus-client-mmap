@@ -2,8 +2,8 @@
 #include <jsmn.h>
 #include <ruby.h>
 
-#include "file_parsing.h"
 #include "file_format.h"
+#include "file_parsing.h"
 #include "globals.h"
 #include "utils.h"
 
@@ -92,13 +92,12 @@ static int process_entry(struct hashmap *map, const entry_t *entry) {
 }
 
 inline entry_t entry_new(buffer_t *source, uint32_t pos, uint32_t encoded_len, file_t *file_info) {
-    entry_t entry = (entry_t){
-     .json = source->buffer + pos,
-     .json_size = encoded_len,
-      .pid = file_info->pid,
-      .multiprocess_mode = file_info->multiprocess_mode,
-      .type = file_info->type,
-       .name_len = 0       };
+    entry_t entry = (entry_t){.json = source->buffer + pos,
+                              .json_size = encoded_len,
+                              .pid = file_info->pid,
+                              .multiprocess_mode = file_info->multiprocess_mode,
+                              .type = file_info->type,
+                              .name_len = 0};
 
     uint32_t value_offset = encoded_len + padding_length(encoded_len);
     memcpy(&entry.value, entry.json + value_offset, sizeof(double));
@@ -194,7 +193,7 @@ int sort_map_entries(const struct hashmap *map, entry_t ***sorted_entries) {
     struct hashmap_iter *iter;
     for (iter = hashmap_iter(map); iter; iter = hashmap_iter_next(map, iter)) {
         entry_t *entry = (entry_t *)entry_hashmap_iter_get_key(iter);
-        if (add_parsed_name(entry)){
+        if (add_parsed_name(entry)) {
             list[cnt] = entry;
             cnt++;
         }

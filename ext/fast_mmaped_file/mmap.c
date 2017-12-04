@@ -4,8 +4,8 @@
 #include <ruby/util.h>
 #include <sys/mman.h>
 
-#include "utils.h"
 #include "mmap.h"
+#include "utils.h"
 
 #if 0
 #include <stdio.h>
