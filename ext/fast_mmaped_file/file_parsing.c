@@ -11,9 +11,7 @@ HASHMAP_FUNCS_CREATE(entry, const entry_t, entry_t)
 
 typedef int (*compare_fn)(const void *a, const void *b);
 
-static size_t hashmap_hash_entry(const entry_t *entry) {
-    return hashmap_hash_string(entry->json);
-}
+static size_t hashmap_hash_entry(const entry_t *entry) { return hashmap_hash_string(entry->json); }
 
 static int hashmap_compare_entry(const entry_t *a, const entry_t *b) {
     if (a->json_size != b->json_size) {
@@ -52,7 +50,7 @@ void merge_or_store(struct hashmap *map, entry_t *entry) {
     entry_t *found = entry_hashmap_get(map, entry);
     if (found) {
         merge_entry(found, entry);
-//        free(entry);
+        free(entry);
     } else {
         entry_hashmap_put(map, entry, entry);  // use the hashmap like hashset actually
     }
@@ -160,7 +158,7 @@ int sort_map_entries(const struct hashmap *map, entry_t ***sorted_entries) {
     entry_t **list = calloc(num, sizeof(entry_t *));
 
     if (list == NULL) {
-        save_exception(rb_eNoMemError, "Couldn't allocate for %zu memory", num * sizeof(entry_t *);
+        save_exception(rb_eNoMemError, "Couldn't allocate for %zu memory", num * sizeof(entry_t *));
         return 0;
     }
 
