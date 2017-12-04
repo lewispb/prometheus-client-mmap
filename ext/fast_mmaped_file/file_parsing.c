@@ -98,12 +98,13 @@ static int process_entry(struct hashmap *map, const entry_t *entry) {
 }
 
 inline entry_t entry_new(buffer_t *source, uint32_t pos, uint32_t encoded_len, file_t *file_info) {
-    entry_t entry = (entry_t){.json = source->buffer + pos,
-                              .json_size = encoded_len,
-                              .pid = file_info->pid,
-                              .multiprocess_mode = file_info->multiprocess_mode,
-                              .type = file_info->type,
-                              .name_len = 0};
+    entry_t entry;
+    memset(&entry, 0, sizeof(entry));
+    entry.json = source->buffer + pos;
+    entry.json_size = encoded_len;
+    entry.pid = file_info->pid;
+    entry.multiprocess_mode = file_info->multiprocess_mode;
+    entry.type = file_info->type;
 
     uint32_t value_offset = encoded_len + padding_length(encoded_len);
     memcpy(&entry.value, entry.json + value_offset, sizeof(double));
@@ -116,7 +117,7 @@ static int add_parsed_name(entry_t *entry) {
     jsmn_init(&parser);
 
     jsmntok_t tokens[2];
-    memset(&tokens, 0,sizeof(tokens));
+    memset(&tokens, 0, sizeof(tokens));
 
     jsmn_parse(&parser, entry->json, entry->json_size, tokens, 2);
     jsmntok_t *name_token = &tokens[1];
