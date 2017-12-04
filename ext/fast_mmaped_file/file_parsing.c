@@ -11,6 +11,12 @@ HASHMAP_FUNCS_CREATE(entry, const entry_t, entry_t)
 
 typedef int (*compare_fn)(const void *a, const void *b);
 
+/*
+ * This hash function is modified version of default hashmap.h hash function for string keys.
+ * Since entry->json is non null terminated string the original method couldn't be used as is.
+ * This is an implementation of the well-documented Jenkins one-at-a-time
+ * hash function.
+ */
 static size_t hashmap_hash_entry(const entry_t *entry) {
     size_t hash = 0;
 
