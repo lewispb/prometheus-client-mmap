@@ -48,6 +48,14 @@ fuzzbert:
   script:
     - fuzzbert fuzz/**/fuzz_*.rb --handler PrintAndExitHandler --limit 100000
 
+clang-format check:
+  image: ruby:2.4
+  before_script:
+    - apt-get update
+    - apt-get install clang-format
+  script:
+    - test $(find ext/ -name '*.c' | xargs clang-format -style=file -output-replacements-xml | grep -c "<replacement ") -ne 0 && exit 1
+
 cache:
   paths:
     - vendor/ruby
