@@ -109,16 +109,17 @@ static int add_parsed_name(entry_t *entry) {
     jsmn_parser parser;
     jsmn_init(&parser);
 
-    jsmntok_t t[2];
-    int r = jsmn_parse(&parser, entry->json, entry->json_size, t, 2);
+    jsmntok_t t[2] = {(jsmntok_t){}, (jsmntok_t){}};
+    jsmn_parse(&parser, entry->json, entry->json_size, t, 2);
 
-    if (r < 1) {
-        return 0;
+    jsmntok_t *name_tok = &t[1];
+
+    if (name_tok->start < name_tok->end && name_tok->start > 0) {
+        entry->name = entry->json + name_tok->start;
+        entry->name_len = name_tok->end - name_tok->start;
+        return 1;
     }
-
-    entry->name = entry->json + t[1].start;
-    entry->name_len = t[1].end - t[1].start;
-    return 1;
+    return 0;
 }
 
 static int entry_lexical_comparator(const entry_t **a, const entry_t **b) {
