@@ -157,11 +157,10 @@ int process_buffer(file_t *file_info, buffer_t *source, struct hashmap *map) {
 int sort_map_entries(const struct hashmap *map, entry_t ***sorted_entries) {
     size_t num = hashmap_size(map);
 
-    size_t list_size = num * sizeof(entry_t *);
-    entry_t **list = malloc(list_size);
+    entry_t **list = calloc(num, sizeof(entry_t *));
 
     if (list == NULL) {
-        save_exception(rb_eNoMemError, "Couldn't allocate %zu memory", list_size);
+        save_exception(rb_eNoMemError, "Couldn't allocate for %zu memory", num * sizeof(entry_t *);
         return 0;
     }
 
