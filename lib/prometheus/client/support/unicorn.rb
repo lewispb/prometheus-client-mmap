@@ -12,6 +12,15 @@ module Prometheus
         end
 
         def self.worker_id
+          match = $0.match(/worker\[([^\]]+)\]/)
+          if match
+            match[1]
+          else
+            object_based_worker_id
+          end
+        end
+
+        def self.object_based_worker_id
           return unless defined?(::Unicorn::Worker)
 
           workers = ObjectSpace.each_object(::Unicorn::Worker)
