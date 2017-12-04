@@ -1,43 +1,42 @@
-#include <ruby.h>
+#include "file_parsing.h"
 #include <hashmap.h>
 #include <jsmn.h>
+#include <ruby.h>
 #include "file_format.h"
 #include "globals.h"
 #include "utils.h"
-#include "file_parsing.h"
 
 HASHMAP_FUNCS_CREATE(entry, const entry_t, entry_t)
 
-typedef int (*compare_fn) (const void *a, const void *b);
+typedef int (*compare_fn)(const void *a, const void *b);
 
-static size_t hashmap_hash_entry(const entry_t *entry){
-	size_t hash = 0;
+static size_t hashmap_hash_entry(const entry_t *entry) {
+    size_t hash = 0;
 
-	for (size_t i = 0; i < entry->json_size; i++) {
-		hash += *(const char *)(entry->json + i);
-		hash += (hash << 10);
-		hash ^= (hash >> 6);
-	}
-	hash += (hash << 3);
-	hash ^= (hash >> 11);
-	hash += (hash << 15);
-	return hash;
+    for (size_t i = 0; i < entry->json_size; i++) {
+        hash += *(const char *)(entry->json + i);
+        hash += (hash << 10);
+        hash ^= (hash >> 6);
+    }
+    hash += (hash << 3);
+    hash ^= (hash >> 11);
+    hash += (hash << 15);
+    return hash;
 }
 
-static int hashmap_compare_entry(const entry_t *a, const entry_t *b)
-{
-    if (a->json_size != b->json_size){
+static int hashmap_compare_entry(const entry_t *a, const entry_t *b) {
+    if (a->json_size != b->json_size) {
         return -1;
     }
 
-    if (is_pid_significant(a) && (rb_str_equal(a->pid, b->pid) == Qfalse)){ //OPTIONAL TODO: optimize rb out
+    if (is_pid_significant(a) && (rb_str_equal(a->pid, b->pid) == Qfalse)) {  // OPTIONAL TODO: optimize rb out
         return -1;
     }
 
-	return strncmp(a->json, b->json, a->json_size);
+    return strncmp(a->json, b->json, a->json_size);
 }
 
-static entry_t *copy_entry(const entry_t *entry){
+static entry_t *copy_entry(const entry_t *entry) {
     entry_t *copied = (entry_t *)malloc(sizeof(entry_t));
     if (copied == NULL) {
         return NULL;
@@ -45,7 +44,7 @@ static entry_t *copy_entry(const entry_t *entry){
     memcpy(copied, entry, sizeof(entry_t));
 
     copied->json = malloc(entry->json_size);
-    if (copied->json == NULL){
+    if (copied->json == NULL) {
         free(copied);
         return NULL;
     }
@@ -55,14 +54,14 @@ static entry_t *copy_entry(const entry_t *entry){
     return copied;
 }
 
-static void entry_free(entry_t *entry){
+static void entry_free(entry_t *entry) {
     free(entry->json);
     free(entry);
 }
 
-static void merge_entry(entry_t *found, const entry_t *entry){
-    if (entry->type == sym_gauge){
-        if (entry->multiprocess_mode == sym_min){
+static void merge_entry(entry_t *found, const entry_t *entry) {
+    if (entry->type == sym_gauge) {
+        if (entry->multiprocess_mode == sym_min) {
             found->value = min(found->value, entry->value);
         } else if (entry->multiprocess_mode == sym_max) {
             found->value = max(found->value, entry->value);
@@ -76,9 +75,9 @@ static void merge_entry(entry_t *found, const entry_t *entry){
     }
 }
 
-static int process_entry(struct hashmap *map, const entry_t *entry){
+static int process_entry(struct hashmap *map, const entry_t *entry) {
     entry_t *found = entry_hashmap_get(map, entry);
-    if (found){
+    if (found) {
         merge_entry(found, entry);
     } else {
         entry_t *copy = copy_entry(entry);
@@ -86,16 +85,16 @@ static int process_entry(struct hashmap *map, const entry_t *entry){
             save_exception(rb_eNoMemError, "Failed copying metrics entry");
             return 0;
         }
-        entry_hashmap_put(map, copy, copy); // use the hashmap like hashset actually
+        entry_hashmap_put(map, copy, copy);  // use the hashmap like hashset actually
     }
     return 1;
 }
 
-inline entry_t entry_new(char* json, size_t json_size, double value, uint32_t pid){
-    return (entry_t) { .json = json, .json_size = json_size, .pid = pid, .value = value, .name_len = 0 };
+inline entry_t entry_new(char *json, size_t json_size, double value, uint32_t pid) {
+    return (entry_t){.json = json, .json_size = json_size, .pid = pid, .value = value, .name_len = 0};
 }
 
-static void add_parsed_name(entry_t *entry){
+static void add_parsed_name(entry_t *entry) {
     jsmn_parser parser;
     jsmn_init(&parser);
 
@@ -103,23 +102,24 @@ static void add_parsed_name(entry_t *entry){
     int r = jsmn_parse(&parser, entry->json, entry->json_size, t, 2);
 
     if (r < 1) {
-        //TODO: better handle this case
+        // TODO: better handle this case
     }
 
     entry->name = entry->json + t[1].start;
     entry->name_len = t[1].end - t[1].start;
 }
 
-static int entry_lexical_comparator(const entry_t **a, const entry_t **b){
+static int entry_lexical_comparator(const entry_t **a, const entry_t **b) {
     size_t min_length = min((*a)->json_size, (*b)->json_size);
     return strncmp((*a)->json, (*b)->json, min_length);
 }
 
-void hashmap_setup(struct hashmap *map){
-  hashmap_init(map, (size_t (*)(const void *))hashmap_hash_entry, (int (*)(const void *, const void *))hashmap_compare_entry, 1000);
+void hashmap_setup(struct hashmap *map) {
+    hashmap_init(map, (size_t(*)(const void *))hashmap_hash_entry,
+                 (int (*)(const void *, const void *))hashmap_compare_entry, 1000);
 }
 
-void entries_destroy(struct hashmap *map){
+void entries_destroy(struct hashmap *map) {
     struct hashmap_iter *iter;
     for (iter = hashmap_iter(map); iter; iter = hashmap_iter_next(map, iter)) {
         entry_t *entry = (entry_t *)entry_hashmap_iter_get_key(iter);
@@ -127,7 +127,7 @@ void entries_destroy(struct hashmap *map){
     }
 }
 
-int process_buffer(file_t *file_info, buffer_t *source, struct hashmap *map){
+int process_buffer(file_t *file_info, buffer_t *source, struct hashmap *map) {
     if (source->size < START_POSITION) {
         // nothing to read
         return 1;
@@ -135,9 +135,9 @@ int process_buffer(file_t *file_info, buffer_t *source, struct hashmap *map){
     uint32_t used;
     memcpy(&used, source->buffer, sizeof(uint32_t));
 
-    if (used > source->size){
-        save_exception(prom_eParsingError, "source file %s corrupted, used %u > file size %u",
-            file_info->path, used, source->size);
+    if (used > source->size) {
+        save_exception(prom_eParsingError, "source file %s corrupted, used %u > file size %u", file_info->path, used,
+                       source->size);
         return 0;
     }
 
@@ -151,7 +151,7 @@ int process_buffer(file_t *file_info, buffer_t *source, struct hashmap *map){
 
         if (pos + value_offset + sizeof(double) > used) {
             save_exception(prom_eParsingError, "source file %s corrupted, used %u < stored data length %u",
-                        file_info->path, used, pos + value_offset + sizeof(double));
+                           file_info->path, used, pos + value_offset + sizeof(double));
             return 0;
         }
 
@@ -173,13 +173,13 @@ int process_buffer(file_t *file_info, buffer_t *source, struct hashmap *map){
     return 1;
 }
 
-int sort_map_entries(const struct hashmap *map, entry_t ***sorted_entries){
+int sort_map_entries(const struct hashmap *map, entry_t ***sorted_entries) {
     size_t num = hashmap_size(map);
 
     size_t list_size = num * sizeof(entry_t *);
     entry_t **list = malloc(list_size);
 
-    if (list == NULL){
+    if (list == NULL) {
         save_exception(rb_eNoMemError, "Couldn't allocate %zu memory", list_size);
         return 0;
     }
@@ -193,7 +193,7 @@ int sort_map_entries(const struct hashmap *map, entry_t ***sorted_entries){
         list[cnt] = entry;
         cnt++;
     }
-    if (cnt != num){
+    if (cnt != num) {
         save_exception(rb_eRuntimeError, "Processed entries %zu != map entries %zu", cnt, num);
         free(list);
         return 0;
@@ -204,7 +204,7 @@ int sort_map_entries(const struct hashmap *map, entry_t ***sorted_entries){
     return 1;
 }
 
-int is_pid_significant(const entry_t *e){
+int is_pid_significant(const entry_t *e) {
     ID mp = e->multiprocess_mode;
     return e->type == sym_gauge && !(mp == sym_min || mp == sym_max || mp == sym_livesum);
 }

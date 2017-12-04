@@ -1,8 +1,8 @@
+#include <errno.h>
+#include <fcntl.h>
 #include <ruby.h>
 #include <ruby/util.h>
-#include <fcntl.h>
 #include <sys/mman.h>
-#include <errno.h>
 #include <utils.h>
 
 #include "mmap.h"
@@ -20,16 +20,11 @@ typedef struct {
     int flag, argc;
 } mm_bang;
 
-static void mm_lock(mm_ipc *UNUSED(a), int UNUSED(b)){
-}
+static void mm_lock(mm_ipc *UNUSED(a), int UNUSED(b)) {}
 
-static void mm_unlock(mm_ipc *UNUSED(a)){
+static void mm_unlock(mm_ipc *UNUSED(a)) {}
 
-}
-
-static VALUE mm_protect_bang(VALUE *t){
-    return rb_funcall2(t[0], (ID)t[1], (int)t[2], (VALUE *)t[3]);
-}
+static VALUE mm_protect_bang(VALUE *t) { return rb_funcall2(t[0], (ID)t[1], (int)t[2], (VALUE *)t[3]); }
 
 static VALUE mm_recycle(str) VALUE str;
 {
@@ -37,8 +32,7 @@ static VALUE mm_recycle(str) VALUE str;
     return str;
 }
 
-
-static VALUE mm_vunlock(VALUE obj){
+static VALUE mm_vunlock(VALUE obj) {
     mm_ipc *i_mm;
 
     GET_MMAP(obj, i_mm, 0);
@@ -53,8 +47,7 @@ static VALUE mm_str(VALUE obj, int modify) {
     GET_MMAP(obj, i_mm, modify & ~MM_ORIGIN);
     if (modify & MM_MODIFY) {
         if (i_mm->t->flag & MM_FROZEN) rb_error_frozen("mmap");
-        if (!OBJ_TAINTED(ret) && rb_safe_level() >= 4)
-            rb_raise(rb_eSecurityError, "Insecure: can't modify mmap");
+        if (!OBJ_TAINTED(ret) && rb_safe_level() >= 4) rb_raise(rb_eSecurityError, "Insecure: can't modify mmap");
     }
     ret = rb_obj_alloc(rb_cString);
     if (rb_obj_tainted(obj)) {
@@ -129,13 +122,11 @@ static VALUE mm_bang_i(VALUE obj, int flag, ID id, int argc, VALUE *argv) {
     return (flag & MM_ORIGIN) ? res : obj;
 }
 
-
 static void mm_free(mm_ipc *i_mm) {
     if (i_mm->t->path) {
         munmap(i_mm->t->addr, i_mm->t->len);
         if (i_mm->t->path != (char *)-1) {
-            if (i_mm->t->real < i_mm->t->len &&
-                i_mm->t->vscope != MAP_PRIVATE &&
+            if (i_mm->t->real < i_mm->t->len && i_mm->t->vscope != MAP_PRIVATE &&
                 truncate(i_mm->t->path, i_mm->t->real) == -1) {
                 free(i_mm->t->path);
                 free(i_mm);
@@ -166,7 +157,7 @@ VALUE mm_s_new(int argc, VALUE *argv, VALUE obj) {
     return res;
 }
 
-VALUE mm_s_alloc(VALUE obj){
+VALUE mm_s_alloc(VALUE obj) {
     VALUE res;
     mm_ipc *i_mm;
 
@@ -207,7 +198,6 @@ VALUE mm_init(VALUE obj, VALUE fname) {
 
     smode = O_RDWR;
     pmode = PROT_READ | PROT_WRITE;
-
 
     if ((fd = open(path, smode, perm)) == -1) {
         rb_raise(rb_eArgError, "Can't open %s", path);
@@ -276,9 +266,7 @@ VALUE mm_init(VALUE obj, VALUE fname) {
  *
  * return a substring of <em>lenght</em> characters from <em>start</em>
  */
-VALUE mm_aref_m(int argc, VALUE *argv, VALUE obj) {
-    return mm_bang_i(obj, MM_ORIGIN, rb_intern("[]"), argc, argv);
-}
+VALUE mm_aref_m(int argc, VALUE *argv, VALUE obj) { return mm_bang_i(obj, MM_ORIGIN, rb_intern("[]"), argc, argv); }
 
 /*
  * Document-method: msync
@@ -308,7 +296,6 @@ VALUE mm_msync(int argc, VALUE *argv, VALUE obj) {
     return obj;
 }
 
-
 /*
  * Document-method: munmap
  * Document-method: unmap
@@ -325,8 +312,7 @@ VALUE mm_unmap(VALUE obj) {
         mm_lock(i_mm, Qtrue);
         munmap(i_mm->t->addr, i_mm->t->len);
         if (i_mm->t->path != (char *)-1) {
-            if (i_mm->t->real < i_mm->t->len &&
-                i_mm->t->vscope != MAP_PRIVATE &&
+            if (i_mm->t->real < i_mm->t->len && i_mm->t->vscope != MAP_PRIVATE &&
                 truncate(i_mm->t->path, i_mm->t->real) == -1) {
                 rb_raise(rb_eTypeError, "truncate");
             }

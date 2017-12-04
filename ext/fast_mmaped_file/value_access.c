@@ -1,10 +1,10 @@
 #include <ruby.h>
 #include <ruby/intern.h>
 
+#include <errno.h>
+#include <fcntl.h>
 #include <sys/mman.h>
 #include <unistd.h>
-#include <fcntl.h>
-#include <errno.h>
 
 #include "file_format.h"
 #include "mmap.h"
@@ -59,7 +59,7 @@ static void expand(mm_ipc *i_mm, size_t len) {
     i_mm->t->real = len;
 }
 
-static void save_entry(mm_ipc *i_mm, size_t offset, VALUE key, VALUE value){
+static void save_entry(mm_ipc *i_mm, size_t offset, VALUE key, VALUE value) {
     uint32_t key_length = (uint32_t)RSTRING_LEN(key);
 
     char *pos = (char *)i_mm->t->addr + offset;
@@ -70,15 +70,14 @@ static void save_entry(mm_ipc *i_mm, size_t offset, VALUE key, VALUE value){
     memmove(pos, StringValuePtr(key), key_length);
     pos += key_length;
 
-    memset(pos, ' ', padding_length(key_length)); //TODO: considder padding with /0
+    memset(pos, ' ', padding_length(key_length));  // TODO: considder padding with /0
     pos += padding_length(key_length);
 
     double val = NUM2DBL(value);
     memcpy(pos, &val, sizeof(double));
 }
 
-
-static void save_value(mm_ipc *i_mm, VALUE _offset, VALUE value){
+static void save_value(mm_ipc *i_mm, VALUE _offset, VALUE value) {
     Check_Type(_offset, T_FIXNUM);
     size_t offset = NUM2UINT(_offset);
     if ((i_mm->t->real + sizeof(double)) <= offset) {
@@ -95,7 +94,7 @@ static void save_value(mm_ipc *i_mm, VALUE _offset, VALUE value){
     memcpy(pos, &val, sizeof(double));
 }
 
-static VALUE load_value(mm_ipc *i_mm, VALUE _offset){
+static VALUE load_value(mm_ipc *i_mm, VALUE _offset) {
     Check_Type(_offset, T_FIXNUM);
     size_t offset = NUM2UINT(_offset);
     if ((i_mm->t->real + sizeof(double)) <= offset) {
@@ -118,11 +117,9 @@ inline uint32_t load_used(mm_ipc *i_mm) {
     return used;
 }
 
-inline void save_used(mm_ipc *i_mm, uint32_t used) {
-    *((uint32_t *)i_mm->t->addr) = used;
-}
+inline void save_used(mm_ipc *i_mm, uint32_t used) { *((uint32_t *)i_mm->t->addr) = used; }
 
-static VALUE initialize_entry(mm_ipc *i_mm, VALUE positions, VALUE key, VALUE value){
+static VALUE initialize_entry(mm_ipc *i_mm, VALUE positions, VALUE key, VALUE value) {
     if (i_mm->t->flag & MM_FROZEN) {
         rb_error_frozen("mmap");
     }
@@ -154,7 +151,7 @@ VALUE method_fetch_entry(VALUE self, VALUE positions, VALUE key, VALUE default_v
 
     VALUE position = rb_hash_lookup(positions, key);
 
-    if (position != Qnil){
+    if (position != Qnil) {
         return load_value(i_mm, position);
     }
 
@@ -171,7 +168,7 @@ VALUE method_upsert_entry(VALUE self, VALUE positions, VALUE key, VALUE value) {
 
     VALUE position = rb_hash_lookup(positions, key);
 
-    if (position != Qnil){
+    if (position != Qnil) {
         save_value(i_mm, position, value);
         return load_value(i_mm, position);
     }

@@ -1,20 +1,20 @@
+#include <errno.h>
 #include <ruby.h>
 #include <ruby/intern.h>
-#include <errno.h>
 
 #include <sys/mman.h>
 
-#include <jsmn.h>
 #include <hashmap.h>
+#include <jsmn.h>
 
+#include "globals.h"
 #include "utils.h"
 #include "value_access.h"
-#include "globals.h"
 
-#include "file_reading.h"
 #include "file_parsing.h"
-#include "rendering.h"
+#include "file_reading.h"
 #include "mmap.h"
+#include "rendering.h"
 
 VALUE MMAPED_FILE = Qnil;
 
@@ -27,9 +27,9 @@ ID sym_samples;
 
 VALUE prom_eParsingError;
 
-int aggregate_files(struct hashmap *map, VALUE list_of_files){
-    buffer_t reading_buffer = (buffer_t) { .buffer = NULL };
-    for(int i =0; i< RARRAY_LEN(list_of_files); i++){
+int aggregate_files(struct hashmap *map, VALUE list_of_files) {
+    buffer_t reading_buffer = (buffer_t){.buffer = NULL};
+    for (int i = 0; i < RARRAY_LEN(list_of_files); i++) {
         VALUE params = RARRAY_PTR(list_of_files)[i];
         file_t file;
 
@@ -38,19 +38,19 @@ int aggregate_files(struct hashmap *map, VALUE list_of_files){
             return 0;
         }
 
-        if (!read_from_file(&file, &reading_buffer)){
+        if (!read_from_file(&file, &reading_buffer)) {
             buffer_dispose(&reading_buffer);
             file_close(&file);
             return 0;
         }
 
-        if (!process_buffer(&file, &reading_buffer, map)){
+        if (!process_buffer(&file, &reading_buffer, map)) {
             buffer_dispose(&reading_buffer);
             file_close(&file);
             return 0;
         }
 
-        if (!file_close(&file)){
+        if (!file_close(&file)) {
             buffer_dispose(&reading_buffer);
             return 0;
         }
@@ -60,11 +60,11 @@ int aggregate_files(struct hashmap *map, VALUE list_of_files){
     return 1;
 }
 
-VALUE method_to_metrics(VALUE UNUSED(self), VALUE file_list){
+VALUE method_to_metrics(VALUE UNUSED(self), VALUE file_list) {
     struct hashmap map;
     hashmap_setup(&map);
 
-    if (!aggregate_files(&map, file_list)){ // all entries in map are now copies that need to be disposed
+    if (!aggregate_files(&map, file_list)) {  // all entries in map are now copies that need to be disposed
         hashmap_destroy(&map);
         raise_last_exception();
         return Qnil;
@@ -72,7 +72,7 @@ VALUE method_to_metrics(VALUE UNUSED(self), VALUE file_list){
 
     entry_t **sorted_entries;
 
-    if (!sort_map_entries(&map, &sorted_entries)){
+    if (!sort_map_entries(&map, &sorted_entries)) {
         entries_destroy(&map);
         hashmap_destroy(&map);
 
