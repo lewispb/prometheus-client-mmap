@@ -80,8 +80,9 @@ Address-Sanitizer parsing:
   script:
     - gem install bundler rake
     - bundle install
-    - rake compile -- --enable-address-sanitizer
+    - rake compile
     - bundle exec rspec
+    - rake compile -- --enable-address-sanitizer
     - DB_FILE=$(basename $(find tmp -name '*.db' | head -n 1))
     - test -n $DB_FILE
     - for ((i=1;i<=100;i++)); do cp tmp/$DB_FILE tmp/$i$DB_FILE; done
