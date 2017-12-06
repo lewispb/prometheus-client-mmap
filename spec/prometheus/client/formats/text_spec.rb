@@ -138,6 +138,13 @@ describe Prometheus::Client::Formats::Text do
           # TYPE gauge gauge
           gauge{b="1"} 1
           gauge{b="2"} 1
+          # HELP gauge_with_big_value Multiprocess metric
+          # TYPE gauge_with_big_value gauge
+          gauge_with_big_value{a="0.12345678901234566"} 0.12345678901234566
+          gauge_with_big_value{a="12345678901234567"} 12345678901234568
+          # HELP gauge_with_null_labels Multiprocess metric
+          # TYPE gauge_with_null_labels gauge
+          gauge_with_null_labels{a="",b=""} 1
           # HELP gauge_with_pid Multiprocess metric
           # TYPE gauge_with_pid gauge
           gauge_with_pid{b="1",c="1",pid="pid_provider_id_1"} 1
@@ -181,6 +188,13 @@ describe Prometheus::Client::Formats::Text do
           # TYPE gauge gauge
           gauge{b="1"} 1
           gauge{b="2"} 1
+          # HELP gauge_with_big_value Multiprocess metric
+          # TYPE gauge_with_big_value gauge
+          gauge_with_big_value{a="0.12345678901234566"} 0.12345678901234566
+          gauge_with_big_value{a="12345678901234567"} 12345678901234568
+          # HELP gauge_with_null_labels Multiprocess metric
+          # TYPE gauge_with_null_labels gauge
+          gauge_with_null_labels{a="",b=""} 1
           # HELP gauge_with_pid Multiprocess metric
           # TYPE gauge_with_pid gauge
           gauge_with_pid{b="1",c="1",pid="-1"} 1
@@ -207,7 +221,7 @@ describe Prometheus::Client::Formats::Text do
       end
     end
 
-    context 'when OJ is availabel uses OJ to parse keys' do
+    context 'when OJ is available uses OJ to parse keys' do
       let(:oj) { double(oj) }
       before do
         stub_const 'Oj', oj
