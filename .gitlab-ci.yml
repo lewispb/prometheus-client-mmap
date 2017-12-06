@@ -62,7 +62,7 @@ Address-Sanitizer:
   image: debian:sid-slim
   before_script:
     - apt-get update
-    - apt-get install -y libasan4 ruby ruby-dev gem
+    - apt-get install -y libasan4 ruby ruby-dev gem build-essential
   script:
     - gem install bundler rake
     - bundle install
@@ -71,7 +71,7 @@ Address-Sanitizer:
     - export ASAN_OPTIONS=atexit=true:verbosity=1
     - bundle exec rspec > /dev/null
     - DB_FILE=$(basename $(find tmp -name '*.db' | head -n 1))
-    - test -z $DB_FILE && exit 1
+    - test -n $DB_FILE
     - for ((i=1;i<=100;i++)); do cp tmp/$DB_FILE tmp/$i$DB_FILE; done
     - bundle exec bin/parse -t tmp/*.db > /dev/null
 
