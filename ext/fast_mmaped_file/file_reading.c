@@ -5,30 +5,30 @@
 #include "file_reading.h"
 #include "utils.h"
 
-static int file_open(file_t *file, const char *filepath) {
-    file->file = fopen(filepath, "r");
+static int file_open(file_t *source, const char *filepath) {
+    source->file = fopen(filepath, "r");
     size_t filepath_len = strlen(filepath) + sizeof(char);
-    file->path = malloc(filepath_len);
-    memcpy(file->path, filepath, filepath_len);
+    source->path = malloc(filepath_len);
+    memcpy(source->path, filepath, filepath_len);
 
-    if (file->file == NULL) {
+    if (source->file == NULL) {
         save_exception(rb_eArgError, "Can't open %s, errno: %d", filepath, errno);
 
         return 0;
     }
 
     struct stat sb;
-    if (fstat(fileno(file->file), &sb) != 0) {
-        fclose(file->file);
+    if (fstat(fileno(source->file), &sb) != 0) {
+        fclose(source->file);
         save_exception(rb_eIOError, "Can't stat file, errno: %d", errno);
 
         return 0;
     }
-    file->length = sb.st_size;
+    source->length = sb.st_size;
 
     // go to start
-    if (fseek(file->file, 0L, SEEK_SET) != 0) {
-        fclose(file->file);
+    if (fseek(source->file, 0L, SEEK_SET) != 0) {
+        fclose(source->file);
         save_exception(rb_eIOError, "Can't fseek %zu, errno: %d", 0, errno);
 
         return 0;
@@ -37,16 +37,18 @@ static int file_open(file_t *file, const char *filepath) {
     return 1;
 }
 
-int file_close(file_t *file) {
-    free(file->path);
-    if (fclose(file->file) != 0) {
+int file_close(file_t *source) {
+    free(source->path);
+    if (fclose(source->file) != 0) {
         save_exception(rb_eIOError, "Can't fclose file, errno: %d", 0, errno);
         return 0;
     }
+    source->file = 0;
+
     return 1;
 }
 
-int file_open_from_params(file_t *file, VALUE params) {
+int file_open_from_params(file_t *source, VALUE params) {
     if (RARRAY_LEN(params) != 4) {
         save_exception(rb_eArgError, "wrong number of arguments %lu instead of 4", RARRAY_LEN(params));
         return 0;
@@ -54,11 +56,11 @@ int file_open_from_params(file_t *file, VALUE params) {
 
     VALUE filepath = rb_ary_entry(params, 0);
 
-    file->multiprocess_mode = rb_sym2id(rb_ary_entry(params, 1));
-    file->type = rb_sym2id(rb_ary_entry(params, 2));
-    file->pid = rb_ary_entry(params, 3);
+    source->multiprocess_mode = rb_sym2id(rb_ary_entry(params, 1));
+    source->type = rb_sym2id(rb_ary_entry(params, 2));
+    source->pid = rb_ary_entry(params, 3);
 
-    return file_open(file, StringValueCStr(filepath));
+    return file_open(source, StringValueCStr(filepath));
 }
 
 int read_from_file(const file_t *source, buffer_t *data) {
