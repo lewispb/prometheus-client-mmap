@@ -84,6 +84,10 @@ int read_from_file(const file_t *source, buffer_t *data) {
     }
 
     data->size = fread(data->buffer, sizeof(char), source->length, source->file);
+    if (data->size != source->length) {
+        save_exception(rb_eIOError, "Couldn't read whole file, read %zu, instead of %zu", data->size, source->length);
+        return 0;
+    }
 
     return 1;
 }

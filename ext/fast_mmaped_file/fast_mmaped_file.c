@@ -28,7 +28,9 @@ ID sym_samples;
 VALUE prom_eParsingError;
 
 int aggregate_files(struct hashmap *map, VALUE list_of_files) {
-    buffer_t reading_buffer = (buffer_t){.buffer = NULL};
+    buffer_t reading_buffer;
+    memset(&reading_buffer, 0, sizeof(buffer_t));
+
     for (int i = 0; i < RARRAY_LEN(list_of_files); i++) {
         VALUE params = RARRAY_PTR(list_of_files)[i];
         file_t file;
