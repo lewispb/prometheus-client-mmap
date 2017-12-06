@@ -61,7 +61,7 @@ Address-Sanitizer:
   image: debian:sid-slim
   before_script:
     - apt-get update
-    - apt-get install -y libasan4 ruby gem
+    - apt-get install -y libasan4 ruby ruby-dev gem
   script:
     - gem install bundler rake
     - bundle install
