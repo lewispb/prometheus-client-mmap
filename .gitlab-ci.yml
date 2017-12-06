@@ -54,7 +54,28 @@ clang-format check:
     - apt-get update
     - apt-get install -y clang-format-5.0
   script:
-    - test $(find ext/ -name '*.c' | xargs clang-format-5.0 -style=file -output-replacements-xml | grep -c "<replacement ") -ne 0 && exit 1
+    - >
+    OUTPUT=$(find ext/ -name '*.c' | xargs clang-format-5.0 -style=file -output-replacements-xml)
+    if [ $(echo $OUTPUT | grep -c "<replacement ") -ne 0 ]; then
+      echo $OUTPUT
+    fi
+
+Address-Sanitizer:
+  image: debian:sid-slim
+  before_script:
+    - apt-get update
+    - apt-get install -y libasan4 ruby gem
+  script:
+    - gem install bundler rake
+    - bundle install
+    - rake compile -- --enable-address-sanitizer
+    - export LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libasan.so.4
+    - export ASAN_OPTIONS=atexit=true:verbosity=1
+    - bundle exec rspec > /dev/null
+    - DB_FILE=$(basename $(find tmp -name '*.db' | head -n 1))
+    - test -z $DB_FILE && exit 1
+    - for ((i=1;i<=100;i++)); do cp tmp/$DB_FILE tmp/$i$DB_FILE; done
+    - bundle exec bin/parse -t tmp/*.db > /dev/null
 
 cache:
   paths:
