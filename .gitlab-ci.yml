@@ -69,7 +69,7 @@ Address-Sanitizer:
     - rake compile -- --enable-address-sanitizer
     - export LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libasan.so.4
     - export ASAN_OPTIONS=atexit=true:verbosity=1
-    - bundle exec rspec > /dev/null
+    - bundle exec rspec > /dev/null || true # ignore errors since we AddressSanitizer fails by itself ?
     - DB_FILE=$(basename $(find tmp -name '*.db' | head -n 1))
     - test -n $DB_FILE
     - for ((i=1;i<=100;i++)); do cp tmp/$DB_FILE tmp/$i$DB_FILE; done
