@@ -1,0 +1,6 @@
+leak:onig_new
+leak:onig_compile
+leak:onig_bbuf_init
+leak:onig_region_resize
+leak:ruby_xcalloc
+leak:/lib/x86_64-linux-gnu/libruby-2.3

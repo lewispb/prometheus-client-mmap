@@ -58,7 +58,7 @@ clang-format check:
     - echo $OUTPUT
     - test $(echo $OUTPUT | grep -c "<replacement ") -eq 0
 
-Address-Sanitizer rspec:
+rspec Address-Sanitizer:
   image: debian:sid-slim
   before_script:
     - apt-get update
@@ -72,7 +72,7 @@ Address-Sanitizer rspec:
     - export ASAN_OPTIONS=atexit=true:verbosity=1
     - bundle exec rspec > /dev/null
 
-Address-Sanitizer parsing:
+parsing Address-Sanitizer:
   image: debian:sid-slim
   before_script:
     - apt-get update
@@ -88,6 +88,7 @@ Address-Sanitizer parsing:
     - for ((i=1;i<=100;i++)); do cp tmp/$DB_FILE tmp/$i$DB_FILE; done
     - export LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libasan.so.4
     - export ASAN_OPTIONS=atexit=true:verbosity=1
+    - LSAN_OPTIONS=suppressions=known-leaks-suppression.txt
     - bundle exec bin/parse -t tmp/*.db > /dev/null
 
 cache:
