@@ -20,14 +20,9 @@ typedef struct {
     int flag, argc;
 } mm_bang;
 
-static void mm_lock(mm_ipc *UNUSED(a), int UNUSED(b)) {}
-
-static void mm_unlock(mm_ipc *UNUSED(a)) {}
-
 static VALUE mm_protect_bang(VALUE *t) { return rb_funcall2(t[0], (ID)t[1], (int)t[2], (VALUE *)t[3]); }
 
-static VALUE mm_recycle(str) VALUE str;
-{
+static VALUE mm_recycle(VALUE str) {
     rb_gc_force_recycle(str);
     return str;
 }
@@ -36,7 +31,6 @@ static VALUE mm_vunlock(VALUE obj) {
     mm_ipc *i_mm;
 
     GET_MMAP(obj, i_mm, 0);
-    mm_unlock(i_mm);
     return Qnil;
 }
 
@@ -113,7 +107,6 @@ static VALUE mm_bang_i(VALUE obj, int flag, ID id, int argc, VALUE *argv) {
     bang_st.argc = argc;
     bang_st.argv = argv;
     if (i_mm->t->flag & MM_IPC) {
-        mm_lock(i_mm, Qtrue);
         res = rb_ensure(mm_i_bang, (VALUE)&bang_st, mm_vunlock, obj);
     } else {
         res = mm_i_bang(&bang_st);
@@ -124,7 +117,15 @@ static VALUE mm_bang_i(VALUE obj, int flag, ID id, int argc, VALUE *argv) {
 
 static void mm_free(mm_ipc *i_mm) {
     if (i_mm->t->path) {
-        munmap(i_mm->t->addr, i_mm->t->len);
+        if (munmap(i_mm->t->addr, i_mm->t->len) != 0) {
+            if (i_mm->t->path != (char *)-1 && i_mm->t->path != NULL) {
+                free(i_mm->t->path);
+            }
+            free(i_mm);
+
+            rb_raise(rb_eRuntimeError, "munmap failed at %s:%d with errno: %d", __FILE__, __LINE__, errno);
+        }
+
         if (i_mm->t->path != (char *)-1) {
             if (i_mm->t->real < i_mm->t->len && i_mm->t->vscope != MAP_PRIVATE &&
                 truncate(i_mm->t->path, i_mm->t->real) == -1) {
@@ -309,8 +310,15 @@ VALUE mm_unmap(VALUE obj) {
 
     GET_MMAP(obj, i_mm, 0);
     if (i_mm->t->path) {
-        mm_lock(i_mm, Qtrue);
-        munmap(i_mm->t->addr, i_mm->t->len);
+        if (munmap(i_mm->t->addr, i_mm->t->len) != 0) {
+            if (i_mm->t->path != (char *)-1 && i_mm->t->path != NULL) {
+                free(i_mm->t->path);
+                i_mm->t->path = NULL;
+            }
+
+            rb_raise(rb_eRuntimeError, "munmap failed at %s:%d with errno: %d", __FILE__, __LINE__, errno);
+        }
+
         if (i_mm->t->path != (char *)-1) {
             if (i_mm->t->real < i_mm->t->len && i_mm->t->vscope != MAP_PRIVATE &&
                 truncate(i_mm->t->path, i_mm->t->real) == -1) {
@@ -319,7 +327,6 @@ VALUE mm_unmap(VALUE obj) {
             free(i_mm->t->path);
         }
         i_mm->t->path = NULL;
-        mm_unlock(i_mm);
     }
     return Qnil;
 }
