@@ -54,11 +54,8 @@ clang-format check:
     - apt-get update
     - apt-get install -y clang-format-5.0
   script:
-    - >
-    OUTPUT=$(find ext/ -name '*.c' | xargs clang-format-5.0 -style=file -output-replacements-xml)
-    if [ $(echo $OUTPUT | grep -c "<replacement ") -ne 0 ]; then
-      echo $OUTPUT
-    fi
+    - export OUTPUT=$(find ext/ -name '*.c' | xargs clang-format-5.0 -style=file -output-replacements-xml)
+    - $(echo $OUTPUT | grep -c "<replacement ") -ne 0 && echo $OUTPUT
 
 Address-Sanitizer:
   image: debian:sid-slim
