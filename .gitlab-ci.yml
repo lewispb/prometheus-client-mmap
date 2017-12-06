@@ -88,7 +88,7 @@ parsing Address-Sanitizer:
     - for ((i=1;i<=100;i++)); do cp tmp/$DB_FILE tmp/$i$DB_FILE; done
     - export LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libasan.so.4
     - export ASAN_OPTIONS=atexit=true:verbosity=1
-    - LSAN_OPTIONS=suppressions=known-leaks-suppression.txt
+    - export LSAN_OPTIONS=suppressions=known-leaks-suppression.txt
     - bundle exec bin/parse -t tmp/*.db > /dev/null
 
 cache:
