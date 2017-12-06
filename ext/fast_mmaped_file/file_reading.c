@@ -6,28 +6,29 @@
 #include "utils.h"
 
 static int file_open(file_t *file, const char *filepath) {
-    file->fd = fopen(filepath, "r");
+    file->file = fopen(filepath, "r");
     size_t filepath_len = strlen(filepath) + sizeof(char);
     file->path = malloc(filepath_len);
     memcpy(file->path, filepath, filepath_len);
 
-    if (file->fd == NULL) {
+    if (file->file == NULL) {
         save_exception(rb_eArgError, "Can't open %s, errno: %d", filepath, errno);
 
         return 0;
     }
 
-    if (fseek(file->fd, 0, SEEK_END) != 0) {
-        fclose(file->fd);
-        save_exception(rb_eIOError, "Can't fseek SEEK_END, errno: %d", 0, errno);
+    struct stat sb;
+    if (fstat(fileno(file->file), &sb) != 0) {
+        fclose(file->file);
+        save_exception(rb_eIOError, "Can't stat file, errno: %d", errno);
 
         return 0;
     }
-    file->length = ftell(file->fd);
+    file->length = sb.st_size;
 
     // go to start
-    if (fseek(file->fd, 0L, SEEK_SET) != 0) {
-        fclose(file->fd);
+    if (fseek(file->file, 0L, SEEK_SET) != 0) {
+        fclose(file->file);
         save_exception(rb_eIOError, "Can't fseek %zu, errno: %d", 0, errno);
 
         return 0;
@@ -38,7 +39,7 @@ static int file_open(file_t *file, const char *filepath) {
 
 int file_close(file_t *file) {
     free(file->path);
-    if (fclose(file->fd) != 0) {
+    if (fclose(file->file) != 0) {
         save_exception(rb_eIOError, "Can't fclose file, errno: %d", 0, errno);
         return 0;
     }
@@ -80,7 +81,7 @@ int read_from_file(const file_t *source, buffer_t *data) {
         data->capacity = source->length;
     }
 
-    data->size = fread(data->buffer, sizeof(char), source->length, source->fd);
+    data->size = fread(data->buffer, sizeof(char), source->length, source->file);
 
     return 1;
 }

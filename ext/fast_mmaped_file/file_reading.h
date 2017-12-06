@@ -3,7 +3,7 @@
 #include <ruby.h>
 
 typedef struct {
-    FILE *fd;
+    FILE *file;
     size_t length;
     char *path;
 
