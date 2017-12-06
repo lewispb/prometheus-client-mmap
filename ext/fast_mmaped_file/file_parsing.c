@@ -30,6 +30,10 @@ static void entry_free(entry_t *entry) {
     free(entry);
 }
 
+static inline double min(double a, double b) { return a < b ? a : b; }
+
+static inline double max(double a, double b) { return a > b ? a : b; }
+
 static void merge_entry(entry_t *found, const entry_t *entry) {
     if (entry->type == sym_gauge) {
         if (entry->multiprocess_mode == sym_min) {
@@ -101,7 +105,10 @@ static int add_parsed_name(entry_t *entry) {
 }
 
 static int entry_lexical_comparator(const entry_t **a, const entry_t **b) {
-    size_t min_length = min((*a)->json_size, (*b)->json_size);
+    size_t size_a = (*a)->json_size;
+    size_t size_b = (*b)->json_size;
+    size_t min_length = size_a < size_b ? size_a : size_b;
+
     return strncmp((*a)->json, (*b)->json, min_length);
 }
 

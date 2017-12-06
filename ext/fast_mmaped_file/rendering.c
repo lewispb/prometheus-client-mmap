@@ -10,8 +10,6 @@
 #define DBL_DECIMAL_DIG 17
 #endif
 
-// inline min_t()
-
 static inline int is_valid(const jsmntok_t *token) { return token->start < token->end && token->start >= 0; }
 static inline int valid_not_null(const entry_t *entry, const jsmntok_t *token) {
     static const char null_s[] = "null";
