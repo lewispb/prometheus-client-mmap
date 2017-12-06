@@ -1,34 +1,32 @@
-#include <jsmn.h>
 #include <float.h>
+#include <jsmn.h>
 
-#include "rendering.h"
 #include "file_parsing.h"
-#include "utils.h"
 #include "globals.h"
+#include "rendering.h"
+#include "utils.h"
 
 #ifndef DBL_DECIMAL_DIG
 #define DBL_DECIMAL_DIG 17
 #endif
 
-//inline min_t()
+// inline min_t()
 
-static inline int is_valid(const jsmntok_t *token){
-    return token->start < token->end && token->start >= 0;
-}
+static inline int is_valid(const jsmntok_t *token) { return token->start < token->end && token->start >= 0; }
 static inline int valid_not_null(const entry_t *entry, const jsmntok_t *token) {
     static const char null_s[] = "null";
 
-    if (!is_valid(token)){
+    if (!is_valid(token)) {
         return 0;
     }
 
-    if (token->type != JSMN_PRIMITIVE){
+    if (token->type != JSMN_PRIMITIVE) {
         return 1;
     }
 
     size_t token_len = token->end - token->start;
 
-    if (token_len < sizeof(null_s) - 1){
+    if (token_len < sizeof(null_s) - 1) {
         return 1;
     }
 
@@ -36,7 +34,7 @@ static inline int valid_not_null(const entry_t *entry, const jsmntok_t *token) {
 }
 
 static inline int append_token(VALUE string, const entry_t *entry, const jsmntok_t *token) {
-    if (!is_valid(token)){
+    if (!is_valid(token)) {
         save_exception(prom_eParsingError, "parsing failed: %s", entry->json);
         return 0;
     }
@@ -75,7 +73,7 @@ static int append_entry(VALUE string, const entry_t *entry) {
     int label_cnt = (r - 5) / 2;
     jsmntok_t *name_token = &tokens[2];
 
-    if (!append_token(string, entry, name_token)){
+    if (!append_token(string, entry, name_token)) {
         return 0;
     }
     if (label_cnt > 0) {
@@ -90,7 +88,7 @@ static int append_entry(VALUE string, const entry_t *entry) {
             int key = labels_start_offset + i;
             int val = labels_start_offset + label_cnt + 1 + i;
 
-            if (!append_token(string, entry, &tokens[key])){
+            if (!append_token(string, entry, &tokens[key])) {
                 return 0;
             }
             rb_str_cat(string, "=", 1);
@@ -141,12 +139,12 @@ static void append_entry_head(VALUE string, const entry_t *entry) {
     rb_str_cat(string, "\n", 1);
 }
 
-static inline int entry_name_equal(const entry_t *a, const entry_t *b){
+static inline int entry_name_equal(const entry_t *a, const entry_t *b) {
     if (a == NULL || b == NULL) {
         return a == b;
     }
 
-    if (a->name_len != b->name_len){
+    if (a->name_len != b->name_len) {
         return 0;
     }
 
@@ -165,7 +163,7 @@ int entries_to_string(VALUE string, entry_t **sorted_entries, size_t entries_cou
             append_entry_head(string, entry);
         }
 
-        if (!append_entry(string, entry)){
+        if (!append_entry(string, entry)) {
             return 0;
         }
     }
