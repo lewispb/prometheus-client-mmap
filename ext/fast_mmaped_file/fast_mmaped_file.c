@@ -79,9 +79,16 @@ VALUE method_to_metrics(VALUE UNUSED(self), VALUE file_list) {
         return Qnil;
     }
 
-    VALUE rv = entries_to_string(sorted_entries, hashmap_size(&map));
+    VALUE rv = rb_str_new("", 0);
+    if (!entries_to_string(rv, sorted_entries, hashmap_size(&map))){
+        free(sorted_entries);
+        hashmap_destroy(&map);
 
-    RB_GC_GUARD(file_list);
+        raise_last_exception();
+        return Qnil;
+    }
+
+    RB_GC_GUARD(file_list); // ensure file list is not GCed before this point
     free(sorted_entries);
     hashmap_destroy(&map);
     return rv;

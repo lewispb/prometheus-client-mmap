@@ -1,44 +1,103 @@
-#include "rendering.h"
-#include <file_parsing.h>
 #include <jsmn.h>
-#include <utils.h>
+#include <float.h>
 
-static int not_null(const entry_t *entry, const jsmntok_t *t) {
-    return strncmp("null", entry->json + t->start, min(4, t->end - t->start)) != 0;
+#include "rendering.h"
+#include "file_parsing.h"
+#include "utils.h"
+#include "globals.h"
+
+#ifndef DBL_DECIMAL_DIG
+#define DBL_DECIMAL_DIG 17
+#endif
+
+//inline min_t()
+
+static inline int is_valid(const jsmntok_t *token){
+    return token->start < token->end && token->start >= 0;
+}
+static inline int valid_not_null(const entry_t *entry, const jsmntok_t *token) {
+    static const char null_s[] = "null";
+
+    if (!is_valid(token)){
+        return 0;
+    }
+
+    if (token->type != JSMN_PRIMITIVE){
+        return 1;
+    }
+
+    size_t token_len = token->end - token->start;
+
+    if (token_len < sizeof(null_s) - 1){
+        return 1;
+    }
+
+    return strncmp(null_s, entry->json + token->start, sizeof(null_s) - 1) != 0;
 }
 
-inline void append_token(VALUE string, const entry_t *entry, const jsmntok_t *t) {
-    rb_str_cat(string, entry->json + t->start, t->end - t->start);  // TODO: add token sanity checks
+static inline int append_token(VALUE string, const entry_t *entry, const jsmntok_t *token) {
+    if (!is_valid(token)){
+        save_exception(prom_eParsingError, "parsing failed: %s", entry->json);
+        return 0;
+    }
+
+    rb_str_cat(string, entry->json + token->start, token->end - token->start);
+    return 1;
 }
 
-static void append_entry(VALUE string, const entry_t *entry) {
+static int append_entry(VALUE string, const entry_t *entry) {
     jsmn_parser parser;
     jsmn_init(&parser);
 
-    jsmntok_t t[128];  // TODO: document how many labels we can process
-    int r = jsmn_parse(&parser, entry->json, entry->json_size, t, sizeof(t) / sizeof(t[0]));
+    jsmntok_t tokens[200];
+    int r = jsmn_parse(&parser, entry->json, entry->json_size, tokens, sizeof(tokens) / sizeof(tokens[0]));
 
-    if (r < 3) {
-        return;  // TODO: better handle this case
+    if (r < 0) {
+        save_exception(prom_eParsingError, "too many labels or malformed json: %s", entry->json);
+        return 0;
     }
 
-    // TODO: check (r - 4) % 2 == 0
-    int label_cnt = (r - 5) / 2;
+    //
+    // Example JSON "['name', 'name',['label_a','label_b'],['value_a', 'value_b']]"
+    // will be  parsed into following token list:
+    //
+    // [ "'name', 'name',['label_a','label_b'],['value_a', 'value_b']",
+    // "name", "name",
+    // "['label_a','label_b']", "label_a", "label_b",
+    // "['value_a', 'value_b']", "value_a", "value_b" ]
+    static int labels_start_offset = 4;
 
-    append_token(string, entry, &t[2]);
+    if (r < labels_start_offset) {
+        save_exception(prom_eParsingError, "malformed json: %s", entry->json);
+        return 0;
+    }
+
+    int label_cnt = (r - 5) / 2;
+    jsmntok_t *name_token = &tokens[2];
+
+    if (!append_token(string, entry, name_token)){
+        return 0;
+    }
     if (label_cnt > 0) {
+        if ((r - 5) % 2 != 0) {
+            save_exception(prom_eParsingError, "mismatched number of labels: %s", entry->json);
+            return 0;
+        }
+
         rb_str_cat(string, "{", 1);
 
         for (int i = 0; i < label_cnt; i++) {
-            int key = 4 + i;
-            int val = 5 + label_cnt + i;
-            // TODO: add type checks
-            append_token(string, entry, &t[key]);
+            int key = labels_start_offset + i;
+            int val = labels_start_offset + label_cnt + 1 + i;
+
+            if (!append_token(string, entry, &tokens[key])){
+                return 0;
+            }
             rb_str_cat(string, "=", 1);
 
             rb_str_cat(string, "\"", 1);
-            if (not_null(entry, &t[val])) {
-                append_token(string, entry, &t[val]);
+            if (valid_not_null(entry, &tokens[val])) {
+                append_token(string, entry, &tokens[val]);
             }
             rb_str_cat(string, "\"", 1);
 
@@ -58,9 +117,11 @@ static void append_entry(VALUE string, const entry_t *entry) {
 
     char value[255];
 
-    // TODO: fix value representation %g doesn't math what Go expects
-    int written = snprintf(value, sizeof(value), " %g\n", entry->value);
+    // print value with highest possible precision so that we do not lose any data
+    int written = snprintf(value, sizeof(value), " %.*g\n", DBL_DECIMAL_DIG, entry->value);
     rb_str_cat(string, value, written);
+
+    return 1;
 }
 
 static void append_entry_head(VALUE string, const entry_t *entry) {
@@ -80,21 +141,34 @@ static void append_entry_head(VALUE string, const entry_t *entry) {
     rb_str_cat(string, "\n", 1);
 }
 
-VALUE entries_to_string(entry_t **sorted_entries, size_t entries_count) {
-    VALUE rv = rb_str_new("", 0);
+static inline int entry_name_equal(const entry_t *a, const entry_t *b){
+    if (a == NULL || b == NULL) {
+        return a == b;
+    }
 
+    if (a->name_len != b->name_len){
+        return 0;
+    }
+
+    return strncmp(a->name, b->name, a->name_len) == 0;
+}
+
+int entries_to_string(VALUE string, entry_t **sorted_entries, size_t entries_count) {
     entry_t *previous = NULL;
 
     for (size_t i = 0; i < entries_count; i++) {
         entry_t *entry = sorted_entries[i];
-        if (!previous || previous->name_len != entry->name_len ||
-            strncmp(entry->name, previous->name, entry->name_len) != 0) {
+
+        // when entry->name changes write metric header
+        if (!entry_name_equal(previous, entry)) {
             previous = entry;
-            append_entry_head(rv, entry);
+            append_entry_head(string, entry);
         }
 
-        append_entry(rv, entry);
+        if (!append_entry(string, entry)){
+            return 0;
+        }
     }
 
-    return rv;
+    return 1;
 }
