@@ -50,7 +50,7 @@ void merge_or_store(struct hashmap *map, entry_t *entry) {
     entry_t *found = entry_hashmap_get(map, entry);
     if (found) {
         merge_entry(found, entry);
-        free(entry);
+        entry_free(entry);
     } else {
         entry_hashmap_put(map, entry, entry);  // use the hashmap like hashset actually
     }
