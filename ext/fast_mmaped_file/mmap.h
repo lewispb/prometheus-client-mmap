@@ -1,6 +1,9 @@
 #ifndef MMAP_H
 #define MMAP_H
 
+#include <unistd.h>
+#include <ruby.h>
+
 #define MM_MODIFY 1
 #define MM_ORIGIN 2
 #define MM_CHANGE (MM_MODIFY | 4)
@@ -14,19 +17,10 @@
 #define MM_TMP (1 << 5)
 
 #ifndef MMAP_RETTYPE
-#ifndef _POSIX_C_SOURCE
-#define _POSIX_C_SOURCE 199309
-#endif /* !_POSIX_C_SOURCE */
-#ifdef _POSIX_VERSION
-#if _POSIX_VERSION >= 199309
-#define MMAP_RETTYPE void *
-#endif /* _POSIX_VERSION >= 199309 */
-#endif /* _POSIX_VERSION */
-#endif /* !MMAP_RETTYPE */
-
-#ifndef MMAP_RETTYPE
-#define MMAP_RETTYPE caddr_t
+#define MMAP_RETTYPE void * 
 #endif
+
+#define EXP_INCR_SIZE 4096
 
 typedef struct {
     MMAP_RETTYPE addr;
@@ -53,5 +47,12 @@ typedef struct {
     if ((t_modify & MM_MODIFY) && (i_mm->t->flag & MM_FROZEN)) { \
         rb_error_frozen("mmap");                                 \
     }
+
+VALUE mm_s_alloc(VALUE obj);
+VALUE mm_s_new(int argc, VALUE *argv, VALUE obj);
+VALUE mm_init(VALUE obj, VALUE fname);
+VALUE mm_aref_m(int argc, VALUE *argv, VALUE obj);
+VALUE mm_msync(int argc, VALUE *argv, VALUE obj);
+VALUE mm_unmap(VALUE obj);
 
 #endif

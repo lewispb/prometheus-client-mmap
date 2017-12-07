@@ -1,177 +1,125 @@
+#include <errno.h>
 #include <ruby.h>
 #include <ruby/intern.h>
-#include <sys/mman.h>
-#include <unistd.h>
-#include <fcntl.h>
-#include <errno.h>
 
+#include <sys/mman.h>
+
+#include <hashmap.h>
+#include <jsmn.h>
+
+#include "globals.h"
+#include "utils.h"
+#include "value_access.h"
+
+#include "file_parsing.h"
+#include "file_reading.h"
 #include "mmap.h"
+#include "rendering.h"
 
 VALUE MMAPED_FILE = Qnil;
 
-#define START_POSITION 8
-#define INITIAL_SIZE (2 * sizeof(int32_t))
+ID sym_min;
+ID sym_max;
+ID sym_livesum;
+ID sym_gauge;
+ID sym_pid;
+ID sym_samples;
 
-int open_and_extend_file(mm_ipc *i_mm, size_t len) {
-    int fd;
+VALUE prom_eParsingError;
 
-    if ((fd = open(i_mm->t->path, i_mm->t->smode)) == -1) {
-        rb_raise(rb_eArgError, "Can't open %s", i_mm->t->path);
+int aggregate_files(struct hashmap *map, VALUE list_of_files) {
+    buffer_t reading_buffer;
+    memset(&reading_buffer, 0, sizeof(buffer_t));
+
+    for (int i = 0; i < RARRAY_LEN(list_of_files); i++) {
+        VALUE params = RARRAY_PTR(list_of_files)[i];
+        file_t file;
+
+        if (!file_open_from_params(&file, params)) {
+            buffer_dispose(&reading_buffer);
+            return 0;
+        }
+
+        if (!read_from_file(&file, &reading_buffer)) {
+            buffer_dispose(&reading_buffer);
+            file_close(&file);
+            return 0;
+        }
+
+        if (!process_buffer(&file, &reading_buffer, map)) {
+            buffer_dispose(&reading_buffer);
+            file_close(&file);
+            return 0;
+        }
+
+        if (!file_close(&file)) {
+            buffer_dispose(&reading_buffer);
+            return 0;
+        }
     }
 
-    if (lseek(fd, len - i_mm->t->len - 1, SEEK_END) == -1) {
-        close(fd);
-        rb_raise(rb_eIOError, "Can't lseek %zu", len - i_mm->t->len - 1);
-    }
-
-    if (write(fd, "\000", 1) != 1) {
-        close(fd);
-        rb_raise(rb_eIOError, "Can't extend %s", i_mm->t->path);
-    }
-
-    return fd;
+    buffer_dispose(&reading_buffer);
+    return 1;
 }
 
-void expand(mm_ipc *i_mm, size_t len) {
-    if (len < i_mm->t->len) {
-        rb_raise(rb_eArgError, "Can't reduce the size of mmap");
+VALUE method_to_metrics(VALUE UNUSED(self), VALUE file_list) {
+    struct hashmap map;
+    hashmap_setup(&map);
+
+    if (!aggregate_files(&map, file_list)) {  // all entries in map are now copies that need to be disposed
+        hashmap_destroy(&map);
+        raise_last_exception();
+        return Qnil;
     }
 
-    if (munmap(i_mm->t->addr, i_mm->t->len)) {
-        rb_raise(rb_eArgError, "munmap failed");
+    entry_t **sorted_entries;
+
+    if (!sort_map_entries(&map, &sorted_entries)) {
+        hashmap_destroy(&map);
+
+        raise_last_exception();
+        return Qnil;
     }
 
-    int fd = open_and_extend_file(i_mm, len);
+    VALUE rv = rb_str_new("", 0);
+    if (!entries_to_string(rv, sorted_entries, hashmap_size(&map))) {
+        free(sorted_entries);
+        hashmap_destroy(&map);
 
-    i_mm->t->addr = mmap(0, len, i_mm->t->pmode, i_mm->t->vscope, fd, i_mm->t->offset);
-
-    if (i_mm->t->addr == MAP_FAILED) {
-        close(fd);
-        rb_raise(rb_eArgError, "mmap failed");
+        raise_last_exception();
+        return Qnil;
     }
 
-    if (close(fd) == -1) {
-        rb_raise(rb_eArgError, "Can't close %s", i_mm->t->path);
-    }
-
-    if ((i_mm->t->flag & MM_LOCK) && mlock(i_mm->t->addr, len) == -1) {
-        rb_raise(rb_eArgError, "mlock(%d)", errno);
-    }
-    i_mm->t->len = len;
-    i_mm->t->real = len;
-}
-
-inline uint32_t padding_length(uint32_t key_length) {
-    return 8 - (sizeof(uint32_t) + key_length) % 8; // padding | 8 byte aligned
-}
-
-void save_entry(mm_ipc *i_mm, uint32_t offset, VALUE key, VALUE value){
-    uint32_t key_length = (uint32_t)RSTRING_LEN(key);
-
-    char *pos = (char *)i_mm->t->addr + offset;
-
-    memcpy(pos, &key_length, sizeof(uint32_t));
-    pos += sizeof(uint32_t);
-
-    memmove(pos, StringValuePtr(key), key_length);
-    pos += key_length;
-
-    memset(pos, ' ', padding_length(key_length));
-    pos += padding_length(key_length);
-
-    double val = NUM2DBL(value);
-    memcpy(pos, &val, sizeof(double));
-}
-
-inline uint32_t load_used(mm_ipc *i_mm) {
-    uint32_t used = *((uint32_t *)i_mm->t->addr);
-
-    if (used == 0) {
-        used = START_POSITION;
-    }
-    return used;
-}
-
-inline void save_used(mm_ipc *i_mm, uint32_t used) {
-    *((uint32_t *)i_mm->t->addr) = used;
-}
-
-VALUE method_load_used(VALUE self) {
-    mm_ipc *i_mm;
-
-    GET_MMAP(self, i_mm, MM_MODIFY);
-    return UINT2NUM(load_used(i_mm));
-}
-
-VALUE method_save_used(VALUE self, VALUE value) {
-    Check_Type(value, T_FIXNUM);
-    mm_ipc *i_mm;
-
-    GET_MMAP(self, i_mm, MM_MODIFY);
-
-    if (i_mm->t->len < INITIAL_SIZE) {
-        expand(i_mm, INITIAL_SIZE);
-    }
-
-    save_used(i_mm, NUM2UINT(value));
-    return value;
-}
-
-VALUE method_add_entry(VALUE self, VALUE positions, VALUE key, VALUE value) {
-    Check_Type(positions, T_HASH);
-    Check_Type(key, T_STRING);
-
-    VALUE position = rb_hash_lookup(positions, key);
-    if (position != Qnil){
-        return position;
-    }
-
-    mm_ipc *i_mm;
-    GET_MMAP(self, i_mm, MM_MODIFY);
-
-    if (i_mm->t->flag & MM_FROZEN) {
-        rb_error_frozen("mmap");
-    }
-
-    if (RSTRING_LEN(key) > INT32_MAX) {
-        rb_raise(rb_eArgError, "string length gt %d", INT32_MAX);
-    }
-
-    uint32_t key_length = (uint32_t)RSTRING_LEN(key);
-    uint32_t value_offset = sizeof(uint32_t) + key_length + padding_length(key_length);
-    uint32_t entry_length = value_offset + sizeof(double);
-
-    uint32_t used = load_used(i_mm);
-    while (i_mm->t->len < (used + entry_length)) {
-        expand(i_mm, i_mm->t->len * 2);
-    }
-
-    save_entry(i_mm, used, key, value);
-    save_used(i_mm, used + entry_length);
-    return rb_hash_aset(positions, key, INT2NUM(used + value_offset));
-}
-
-VALUE method_get_double(VALUE self, VALUE index) {
-    mm_ipc *i_mm;
-    GET_MMAP(self, i_mm, MM_MODIFY);
-
-    Check_Type(index, T_FIXNUM);
-    size_t idx = NUM2UINT(index);
-
-    if ((i_mm->t->real + sizeof(double)) <= idx) {
-        rb_raise(rb_eIndexError, "index %zu out of string", idx);
-    }
-
-    double tmp;
-
-    memcpy(&tmp, (char *)i_mm->t->addr + idx, sizeof(double));
-    return DBL2NUM(tmp);
+    RB_GC_GUARD(file_list);  // ensure file list is not GCed before this point
+    free(sorted_entries);
+    hashmap_destroy(&map);
+    return rv;
 }
 
 void Init_fast_mmaped_file() {
-    MMAPED_FILE = rb_define_module("FastMmapedFile");
-    rb_define_method(MMAPED_FILE, "get_double", method_get_double, 1);
+    sym_gauge = rb_intern("gauge");
+    sym_min = rb_intern("min");
+    sym_max = rb_intern("max");
+    sym_livesum = rb_intern("livesum");
+    sym_pid = rb_intern("pid");
+    sym_samples = rb_intern("samples");
+
+    prom_eParsingError = rb_define_class("PrometheusParsingError", rb_eRuntimeError);
+
+    MMAPED_FILE = rb_define_class("FastMmapedFile", rb_cObject);
+    rb_define_const(MMAPED_FILE, "MAP_SHARED", INT2FIX(MAP_SHARED));
+
+    rb_define_singleton_method(MMAPED_FILE, "to_metrics", method_to_metrics, 1);
+
+    rb_define_alloc_func(MMAPED_FILE, mm_s_alloc);
+    rb_define_singleton_method(MMAPED_FILE, "new", mm_s_new, -1);
+    rb_define_method(MMAPED_FILE, "initialize", mm_init, 1);
+    rb_define_method(MMAPED_FILE, "slice", mm_aref_m, -1);
+    rb_define_method(MMAPED_FILE, "sync", mm_msync, -1);
+    rb_define_method(MMAPED_FILE, "munmap", mm_unmap, 0);
+
     rb_define_method(MMAPED_FILE, "used", method_load_used, 0);
     rb_define_method(MMAPED_FILE, "used=", method_save_used, 1);
-    rb_define_method(MMAPED_FILE, "add_entry", method_add_entry, 3);
+    rb_define_method(MMAPED_FILE, "fetch_entry", method_fetch_entry, 3);
+    rb_define_method(MMAPED_FILE, "upsert_entry", method_upsert_entry, 3);
 }

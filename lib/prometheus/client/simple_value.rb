@@ -1,5 +1,4 @@
 require 'json'
-require 'mmap'
 
 module Prometheus
   module Client

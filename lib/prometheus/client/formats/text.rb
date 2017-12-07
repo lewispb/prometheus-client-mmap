@@ -27,9 +27,11 @@ module Prometheus
           end
 
           def marshal_multiprocess(path = Prometheus::Client.configuration.multiprocess_files_dir)
-            metrics = load_metrics(path)
+            file_list = Dir.glob(File.join(path, '*.db')).sort
+              .map {|f| Helper::PlainFile.new(f) }
+              .map {|f| [f.filepath, f.multiprocess_mode.to_sym, f.type.to_sym, f.pid] }
 
-            Helper::MetricsRepresentation.to_text(Helper::MetricsProcessing.merge_metrics(metrics))
+            FastMmapedFile.to_metrics(file_list.to_a)
           end
 
           private

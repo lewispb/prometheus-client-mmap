@@ -10,7 +10,7 @@ describe Prometheus::Client::Helper::MmapedFile do
 
   describe '.open' do
     it 'initialize PRIVATE mmaped file read only' do
-      expect(described_class).to receive(:new).with(filename, 'rw', Mmap::MAP_SHARED).and_call_original
+      expect(described_class).to receive(:new).with(filename).and_call_original
 
       expect(described_class.open(filename)).to be_instance_of(described_class)
     end

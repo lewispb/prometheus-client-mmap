@@ -11,6 +11,34 @@ end
 
 describe Prometheus::Client::Support::Unicorn do
   describe '.worker_id' do
+    let(:worker_id) { '09' }
+
+    around do |example|
+      old_name = $0
+      example.run
+      $0 = old_name
+    end
+
+    context 'process name contains worker id' do
+      before do
+        $0 = "program worker[#{worker_id}] arguments"
+      end
+
+      it 'returns worker_id' do
+        expect(subject.worker_id).to eq(worker_id)
+      end
+    end
+
+    context 'process name is without worker id' do
+      it 'calls .object_based_worker_id id provider' do
+        expect(subject).to receive(:object_based_worker_id).and_return(worker_id)
+
+        expect(subject.worker_id).to eq(worker_id)
+      end
+    end
+  end
+
+  describe '.object_based_worker_id' do
     context 'when Unicorn is defined' do
       before do
         stub_const('Unicorn::Worker', FakeUnicornWorker)
@@ -25,21 +53,19 @@ describe Prometheus::Client::Support::Unicorn do
         end
 
         it 'returns worker id' do
-          expect(described_class.worker_id).to eq(worker_number)
+          expect(described_class.object_based_worker_id).to eq(worker_number)
         end
       end
 
       context 'Worker instance is not present in ObjectSpace' do
-        before do
-          GC.start(full_mark: true, immediate_sweep: true)
-        end
-
         it 'Unicorn::Worker id defined' do
           expect(defined?(Unicorn::Worker)).to be_truthy
         end
 
         it 'returns no worker id' do
-          expect(described_class.worker_id).to eq(nil)
+          expect(ObjectSpace).to receive(:each_object).with(::Unicorn::Worker).and_return(nil)
+
+          expect(described_class.object_based_worker_id).to eq(nil)
         end
       end
     end
@@ -50,7 +76,7 @@ describe Prometheus::Client::Support::Unicorn do
       end
 
       it 'returns no worker_id' do
-        expect(described_class.worker_id).to eq(nil)
+        expect(described_class.object_based_worker_id).to eq(nil)
       end
     end
   end

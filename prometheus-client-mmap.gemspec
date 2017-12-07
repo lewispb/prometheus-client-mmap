@@ -13,11 +13,10 @@ Gem::Specification.new do |s|
   s.homepage          = 'https://gitlab.com/gitlab-org/prometheus-client-mmap'
   s.license           = 'Apache 2.0'
 
-  s.files             = %w(README.md) + Dir.glob('{lib/**/*}') + Dir.glob('{ext/**/*}')
+  s.files             = %w(README.md) + Dir.glob('{lib/**/*}') + Dir.glob('{ext/**/*}') + Dir.glob('{vendor/**/*}')
   s.require_paths     = ['lib']
-  s.extensions        = FileList['ext/**/extconf.rb']
+  s.extensions        = Dir.glob('{ext/**/extconf.rb}')
 
-  s.add_runtime_dependency 'mmap2', '~> 2.2', '>= 2.2.9'
   s.add_development_dependency 'fuzzbert', '~> 1.0', '>= 1.0.4'
   s.add_development_dependency 'gem_publisher', '~> 1.1.1'
   s.add_development_dependency 'rake-compiler', '~> 1.0.4'
