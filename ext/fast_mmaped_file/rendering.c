@@ -54,13 +54,17 @@ static int append_entry(VALUE string, const entry_t *entry) {
     }
 
     //
-    // Example JSON "['name', 'name',['label_a','label_b'],['value_a', 'value_b']]"
+    // Example JSON "['metric', 'name',['label_a','label_b'],['value_a', 'value_b']]"
     // will be  parsed into following token list:
     //
-    // [ "'name', 'name',['label_a','label_b'],['value_a', 'value_b']",
-    // "name", "name",
+    // [ "'metric', 'name',['label_a','label_b'],['value_a', 'value_b']",
+    // "metric", "name",
     // "['label_a','label_b']", "label_a", "label_b",
     // "['value_a', 'value_b']", "value_a", "value_b" ]
+    //
+    // where 'metric' is the name of the metric, while 'name'
+    // is in summaries and histograms to store names of "submetrics" like:
+    // histogram_name_bucket or histogram_name_sum
     static int labels_start_offset = 4;
 
     if (r < labels_start_offset) {
