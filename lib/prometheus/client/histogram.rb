@@ -10,21 +10,22 @@ module Prometheus
       # Value represents the state of a Histogram at a given point.
       class Value < Hash
         include UsesValueType
-        attr_accessor :sum, :total
+        attr_accessor :sum, :total, :total_inf
 
         def initialize(type, name, labels, buckets)
           @sum = value_object(type, name, "#{name}_sum", labels)
-          # TODO: get rid of total and use +Inf bucket instead.
           @total = value_object(type, name, "#{name}_count", labels)
+          @total_inf = value_object(type, name, "#{name}_bucket", labels.merge(le: "+Inf"))
 
           buckets.each do |bucket|
-            self[bucket] = value_object(type, name, "#{name}_bucket", labels.merge({ :le => bucket.to_s }))
+            self[bucket] = value_object(type, name, "#{name}_bucket", labels.merge(le: bucket.to_s))
           end
         end
 
         def observe(value)
           @sum.increment(value)
           @total.increment()
+          @total_inf.increment()
 
           each_key do |bucket|
             self[bucket].increment() if value <= bucket
