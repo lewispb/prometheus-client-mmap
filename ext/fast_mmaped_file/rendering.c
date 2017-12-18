@@ -43,44 +43,59 @@ static inline int append_token(VALUE string, const entry_t *entry, const jsmntok
     return 1;
 }
 
-static int append_labels(VALUE string, const entry_t *entry, const int label_count, const int token_count,
-                         const jsmntok_t *tokens) {
-    if (label_count > 0) {
-        if ((token_count - 5) % 2 != 0) {
-            save_exception(prom_eParsingError, "mismatched number of labels: %s", entry->json);
+static int append_labels(VALUE string, const entry_t *entry, const int label_count, const jsmntok_t *tokens) {
+    if (label_count <= 0) {
+        return 1;
+    }
+
+    rb_str_cat(string, "{", 1);
+
+    for (int i = 0; i < label_count; i++) {
+        int key = LABELS_START_OFFSET + i;
+        int val = LABELS_START_OFFSET + label_count + 1 + i;
+
+        if (!append_token(string, entry, &tokens[key])) {
             return 0;
         }
+        rb_str_cat(string, "=", 1);
 
-        rb_str_cat(string, "{", 1);
-
-        for (int i = 0; i < label_count; i++) {
-            int key = LABELS_START_OFFSET + i;
-            int val = LABELS_START_OFFSET + label_count + 1 + i;
-
-            if (!append_token(string, entry, &tokens[key])) {
-                return 0;
-            }
-            rb_str_cat(string, "=", 1);
-
-            rb_str_cat(string, "\"", 1);
-            if (valid_not_null(entry, &tokens[val])) {
-                append_token(string, entry, &tokens[val]);
-            }
-            rb_str_cat(string, "\"", 1);
-
-            if (i < label_count - 1) {
-                rb_str_cat(string, ",", 1);
-            }
+        rb_str_cat(string, "\"", 1);
+        if (valid_not_null(entry, &tokens[val])) {
+            append_token(string, entry, &tokens[val]);
         }
+        rb_str_cat(string, "\"", 1);
 
-        if (is_pid_significant(entry)) {
-            rb_str_cat(string, ",pid=\"", 6);
-            rb_str_append(string, entry->pid);
-            rb_str_cat(string, "\"", 1);
+        if (i < label_count - 1) {
+            rb_str_cat(string, ",", 1);
         }
-
-        rb_str_cat(string, "}", 1);
     }
+
+    if (is_pid_significant(entry)) {
+        rb_str_cat(string, ",pid=\"", 6);
+        rb_str_append(string, entry->pid);
+        rb_str_cat(string, "\"", 1);
+    }
+
+    rb_str_cat(string, "}", 1);
+    return 1;
+}
+
+static int validate_token_count(const int token_count, const entry_t *entry) {
+    if (token_count < 0) {
+        save_exception(prom_eParsingError, "too many labels or malformed json: %s", entry->json);
+        return 0;
+    }
+
+    if (token_count < LABELS_START_OFFSET) {
+        save_exception(prom_eParsingError, "malformed json: %s", entry->json);
+        return 0;
+    }
+
+    if ((token_count - (LABELS_START_OFFSET + 1)) % 2 != 0) {
+        save_exception(prom_eParsingError, "mismatched number of labels: %s", entry->json);
+        return 0;
+    }
+
     return 1;
 }
 
@@ -89,12 +104,10 @@ static int append_entry(VALUE string, const entry_t *entry) {
     jsmn_init(&parser);
 
     jsmntok_t tokens[200];
-    int token_count = jsmn_parse(&parser, entry->json, entry->json_size, tokens, sizeof(tokens) / sizeof(tokens[0]));
+    jsmntok_t *name_token = &tokens[2];
 
-    if (token_count < 0) {
-        save_exception(prom_eParsingError, "too many labels or malformed json: %s", entry->json);
-        return 0;
-    }
+    int token_count = jsmn_parse(&parser, entry->json, entry->json_size, tokens, sizeof(tokens) / sizeof(tokens[0]));
+    int label_count = (token_count - (LABELS_START_OFFSET + 1)) / 2;
 
     //
     // Example JSON "['metric', 'name',['label_a','label_b'],['value_a', 'value_b']]"
@@ -109,19 +122,15 @@ static int append_entry(VALUE string, const entry_t *entry) {
     // is in summaries and histograms to store names of "submetrics" like:
     // histogram_name_bucket or histogram_name_sum
 
-    if (token_count < LABELS_START_OFFSET) {
-        save_exception(prom_eParsingError, "malformed json: %s", entry->json);
+    if (!validate_token_count(token_count, entry)) {
         return 0;
     }
-
-    int label_count = (token_count - 5) / 2;
-    jsmntok_t *name_token = &tokens[2];
 
     if (!append_token(string, entry, name_token)) {
         return 0;
     }
 
-    if (!append_labels(string, entry, label_count, token_count, tokens)) {
+    if (!append_labels(string, entry, label_count, tokens)) {
         return 0;
     }
 
