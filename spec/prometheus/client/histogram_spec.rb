@@ -1,5 +1,5 @@
 # encoding: UTF-8
-
+require 'prometheus/client'
 require 'prometheus/client/histogram'
 require 'examples/metric_example'
 
@@ -55,6 +55,7 @@ describe Prometheus::Client::Histogram do
 
       expect(value.sum).to eql(25.2)
       expect(value.total).to eql(4)
+      expect(value.total_inf).to eql(4)
     end
 
     xit 'uses zero as default value' do
