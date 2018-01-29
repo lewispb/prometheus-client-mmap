@@ -108,7 +108,7 @@ static VALUE load_value(mm_ipc *i_mm, VALUE _offset) {
     return DBL2NUM(value);
 }
 
-inline uint32_t load_used(mm_ipc *i_mm) {
+uint32_t load_used(mm_ipc *i_mm) {
     uint32_t used = *((uint32_t *)i_mm->t->addr);
 
     if (used == 0) {
@@ -117,7 +117,9 @@ inline uint32_t load_used(mm_ipc *i_mm) {
     return used;
 }
 
-inline void save_used(mm_ipc *i_mm, uint32_t used) { *((uint32_t *)i_mm->t->addr) = used; }
+void save_used(mm_ipc *i_mm, uint32_t used) { 
+    *((uint32_t *)i_mm->t->addr) = used; 
+}
 
 static VALUE initialize_entry(mm_ipc *i_mm, VALUE positions, VALUE key, VALUE value) {
     if (i_mm->t->flag & MM_FROZEN) {

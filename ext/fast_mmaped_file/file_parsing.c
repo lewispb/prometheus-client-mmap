@@ -60,7 +60,7 @@ void merge_or_store(struct hashmap *map, entry_t *entry) {
     }
 }
 
-inline entry_t *entry_new(buffer_t *source, uint32_t pos, uint32_t encoded_len, file_t *file_info) {
+entry_t *entry_new(buffer_t *source, uint32_t pos, uint32_t encoded_len, file_t *file_info) {
     entry_t *entry = calloc(1, sizeof(entry_t));
     if (entry == NULL) {
         return NULL;

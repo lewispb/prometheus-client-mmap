@@ -4,7 +4,7 @@ require 'fileutils'
 $CFLAGS << ' -std=c99 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Werror'
 
 if enable_config('debug')
-  $CFLAGS << '-O0 -g'
+  $CFLAGS << ' -O0 -g'
 end
 
 if enable_config('address-sanitizer')
