@@ -33,8 +33,9 @@ static int open_and_extend_file(mm_ipc *i_mm, size_t len, int *fd_p) {
     return SUCCESS;
 }
 
-static int munmap_and_close(mm_ipc *i_mm) {
+static int perform_munmap(mm_ipc *i_mm) {
     if (i_mm->t->addr > 0 && munmap(i_mm->t->addr, i_mm->t->len)) {
+        i_mm->t->addr = 0;
         return with_exception(rb_eArgError, "munmap failed");
     }
 
@@ -43,34 +44,47 @@ static int munmap_and_close(mm_ipc *i_mm) {
     return SUCCESS;
 }
 
-static void expand(mm_ipc *i_mm, size_t len) {
+static int perform_mmap(mm_ipc *i_mm, int fd, size_t len) {
+    MMAP_RETTYPE addr = mmap(0, len, i_mm->t->pmode, i_mm->t->vscope, fd, i_mm->t->offset);
+
+    if (addr == MAP_FAILED) {
+        return with_exception(rb_eArgError, "mmap failed");
+    }
+    i_mm->t->addr = addr;
+    i_mm->t->len = len;
+    i_mm->t->real = len;
+
+    return SUCCESS;
+}
+
+static int expand(mm_ipc *i_mm, size_t len) {
     if (len < i_mm->t->len) {
-        rb_raise(rb_eArgError, "Can't reduce the size of mmap");
+        return with_exception(rb_eArgError, "Can't reduce the size of mmap");
     }
 
-    if (munmap(i_mm->t->addr, i_mm->t->len)) {
-        rb_raise(rb_eArgError, "munmap failed");
+    if (!perform_munmap(i_mm)) {
+        return FAILURE;
     }
 
     int fd;
-    open_and_extend_file(i_mm, len, &fd);
-    i_mm->t->addr = mmap(0, len, i_mm->t->pmode, i_mm->t->vscope, fd, i_mm->t->offset);
+    if (!open_and_extend_file(i_mm, len, &fd)) {
+        return FAILURE;
+    }
 
-    if (i_mm->t->addr == MAP_FAILED) {
+    if (!perform_mmap(i_mm, fd, len)) {
         close(fd);
-        rb_raise(rb_eArgError, "mmap failed");
+        return FAILURE;
     }
 
     if (close(fd) == -1) {
-        rb_raise(rb_eArgError, "Can't close %s", i_mm->t->path);
+        return with_exception(rb_eArgError, "Can't close %s", i_mm->t->path);
     }
 
     if ((i_mm->t->flag & MM_LOCK) && mlock(i_mm->t->addr, len) == -1) {
-        rb_raise(rb_eArgError, "mlock(%d)", errno);
+        return with_exception(rb_eArgError, "mlock(%d)", errno);
     }
 
-    i_mm->t->len = len;
-    i_mm->t->real = len;
+    return SUCCESS;
 }
 
 static void save_entry(mm_ipc *i_mm, size_t offset, VALUE key, VALUE value) {
@@ -148,7 +162,9 @@ static VALUE initialize_entry(mm_ipc *i_mm, VALUE positions, VALUE key, VALUE va
 
     uint32_t used = load_used(i_mm);
     while (i_mm->t->len < (used + entry_length)) {
-        expand(i_mm, i_mm->t->len * 2);
+        if (!expand(i_mm, i_mm->t->len * 2)) {
+            raise_last_exception();
+        }
     }
     save_entry(i_mm, used, key, value);
     save_used(i_mm, used + entry_length);
@@ -209,7 +225,9 @@ VALUE method_save_used(VALUE self, VALUE value) {
     }
 
     if (i_mm->t->len < INITIAL_SIZE) {
-        expand(i_mm, INITIAL_SIZE);
+        if (!expand(i_mm, INITIAL_SIZE)) {
+            raise_last_exception();
+        }
     }
 
     save_used(i_mm, NUM2UINT(value));
