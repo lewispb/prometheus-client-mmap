@@ -97,7 +97,7 @@ cache:
 
 before_script:
   - ruby -v
-  - gem install bundler --no-ri --no-rdoc
+  - gem install rake bundler --no-ri --no-rdoc
   - bundle install -j $(nproc) --path vendor
   - gcc --version
   - bundle exec rake compile
