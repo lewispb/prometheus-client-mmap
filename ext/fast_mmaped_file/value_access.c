@@ -12,10 +12,9 @@
 
 #include "utils.h"
 
-static int close_file(mm_ipc *i_mm) {
-    int rv = close(i_mm->t->fd);
+static void close_file(mm_ipc *i_mm) {
+    close(i_mm->t->fd);
     i_mm->t->fd = 0;
-    return rv;
 }
 
 static int open_and_extend_file(mm_ipc *i_mm, size_t len) {

@@ -54,7 +54,7 @@ clang-format check:
     - apt-get update
     - apt-get install -y clang-format-5.0
   script:
-    - export OUTPUT=$(find ext/ -name '*.c' | xargs clang-format-5.0 -style=file -output-replacements-xml)
+    - export OUTPUT=$(find ext/ -name '*.[ch]' | xargs clang-format-5.0 -style=file -output-replacements-xml)
     - echo $OUTPUT
     - test $(echo $OUTPUT | grep -c "<replacement ") -eq 0
 
