@@ -34,12 +34,14 @@ static int open_and_extend_file(mm_ipc *i_mm, size_t len, int *fd_p) {
 }
 
 static int perform_munmap(mm_ipc *i_mm) {
-    if (i_mm->t->addr > 0 && munmap(i_mm->t->addr, i_mm->t->len)) {
-        i_mm->t->addr = 0;
+    if (i_mm->t->addr != NULL && munmap(i_mm->t->addr, i_mm->t->len)) {
+        i_mm->t->addr = NULL;
         return with_exception(rb_eArgError, "munmap failed");
     }
 
-    i_mm->t->addr = 0;
+    i_mm->t->addr = NULL;
+    i_mm->t->len = 0;
+    i_mm->t->real = 0;
 
     return SUCCESS;
 }
@@ -50,6 +52,7 @@ static int perform_mmap(mm_ipc *i_mm, int fd, size_t len) {
     if (addr == MAP_FAILED) {
         return with_exception(rb_eArgError, "mmap failed");
     }
+
     i_mm->t->addr = addr;
     i_mm->t->len = len;
     i_mm->t->real = len;
@@ -66,7 +69,8 @@ static int expand(mm_ipc *i_mm, size_t len) {
         return FAILURE;
     }
 
-    int fd;
+    int fd = 0;
+
     if (!open_and_extend_file(i_mm, len, &fd)) {
         return FAILURE;
     }
