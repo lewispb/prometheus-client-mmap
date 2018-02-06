@@ -10,24 +10,37 @@
 #include "mmap.h"
 #include "value_access.h"
 
-static int open_and_extend_file(mm_ipc *i_mm, size_t len) {
+#include "utils.h"
+
+static int open_and_extend_file(mm_ipc *i_mm, size_t len, int *fd_p) {
     int fd;
 
     if ((fd = open(i_mm->t->path, i_mm->t->smode)) == -1) {
-        rb_raise(rb_eArgError, "Can't open %s", i_mm->t->path);
+        return with_exception(rb_eArgError, "Can't open %s", i_mm->t->path);
     }
 
     if (lseek(fd, len - i_mm->t->len - 1, SEEK_END) == -1) {
         close(fd);
-        rb_raise(rb_eIOError, "Can't lseek %zu", len - i_mm->t->len - 1);
+        return with_exception(rb_eIOError, "Can't lseek %zu", len - i_mm->t->len - 1);
     }
 
     if (write(fd, "\000", 1) != 1) {
         close(fd);
-        rb_raise(rb_eIOError, "Can't extend %s", i_mm->t->path);
+        return with_exception(rb_eIOError, "Can't extend %s", i_mm->t->path);
     }
 
-    return fd;
+    *fd_p = fd;
+    return SUCCESS;
+}
+
+static int munmap_and_close(mm_ipc *i_mm) {
+    if (i_mm->t->addr > 0 && munmap(i_mm->t->addr, i_mm->t->len)) {
+        return with_exception(rb_eArgError, "munmap failed");
+    }
+
+    i_mm->t->addr = 0;
+
+    return SUCCESS;
 }
 
 static void expand(mm_ipc *i_mm, size_t len) {
@@ -39,8 +52,8 @@ static void expand(mm_ipc *i_mm, size_t len) {
         rb_raise(rb_eArgError, "munmap failed");
     }
 
-    int fd = open_and_extend_file(i_mm, len);
-
+    int fd;
+    open_and_extend_file(i_mm, len, &fd);
     i_mm->t->addr = mmap(0, len, i_mm->t->pmode, i_mm->t->vscope, fd, i_mm->t->offset);
 
     if (i_mm->t->addr == MAP_FAILED) {
@@ -55,6 +68,7 @@ static void expand(mm_ipc *i_mm, size_t len) {
     if ((i_mm->t->flag & MM_LOCK) && mlock(i_mm->t->addr, len) == -1) {
         rb_raise(rb_eArgError, "mlock(%d)", errno);
     }
+
     i_mm->t->len = len;
     i_mm->t->real = len;
 }
@@ -117,9 +131,7 @@ uint32_t load_used(mm_ipc *i_mm) {
     return used;
 }
 
-void save_used(mm_ipc *i_mm, uint32_t used) { 
-    *((uint32_t *)i_mm->t->addr) = used; 
-}
+void save_used(mm_ipc *i_mm, uint32_t used) { *((uint32_t *)i_mm->t->addr) = used; }
 
 static VALUE initialize_entry(mm_ipc *i_mm, VALUE positions, VALUE key, VALUE value) {
     if (i_mm->t->flag & MM_FROZEN) {

@@ -4,6 +4,7 @@
 #include <ruby/util.h>
 #include <sys/mman.h>
 
+#include "file_format.h"
 #include "mmap.h"
 #include "utils.h"
 
@@ -165,7 +166,6 @@ VALUE mm_s_alloc(VALUE obj) {
     res = Data_Make_Struct(obj, mm_ipc, 0, mm_free, i_mm);
     i_mm->t = ALLOC_N(mm_mmap, 1);
     MEMZERO(i_mm->t, mm_mmap, 1);
-    i_mm->t->incr = EXP_INCR_SIZE;
     return res;
 }
 
@@ -215,14 +215,14 @@ VALUE mm_init(VALUE obj, VALUE fname) {
     init = 0;
 
     if (size == 0 && (smode & O_RDWR)) {
-        if (lseek(fd, i_mm->t->incr - 1, SEEK_END) == -1) {
-            rb_raise(rb_eIOError, "Can't lseek %zu", i_mm->t->incr - 1);
+        if (lseek(fd, INITIAL_SIZE - 1, SEEK_END) == -1) {
+            rb_raise(rb_eIOError, "Can't lseek %zu", INITIAL_SIZE - 1);
         }
         if (write(fd, "\000", 1) != 1) {
             rb_raise(rb_eIOError, "Can't extend %s", path);
         }
         init = 1;
-        size = i_mm->t->incr;
+        size = INITIAL_SIZE;
     }
 
     addr = mmap(0, size, pmode, vscope, fd, offset);
@@ -234,7 +234,9 @@ VALUE mm_init(VALUE obj, VALUE fname) {
 
     i_mm->t->addr = addr;
     i_mm->t->len = size;
-    if (!init) i_mm->t->real = size;
+    if (!init) {
+        i_mm->t->real = size;
+    }
     i_mm->t->pmode = pmode;
     i_mm->t->vscope = vscope;
     i_mm->t->smode = smode & ~O_TRUNC;

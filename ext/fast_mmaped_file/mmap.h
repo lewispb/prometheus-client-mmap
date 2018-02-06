@@ -20,15 +20,13 @@
 #define MMAP_RETTYPE void * 
 #endif
 
-#define EXP_INCR_SIZE 4096
-
 typedef struct {
     MMAP_RETTYPE addr;
     int smode, pmode, vscope;
     int advice, flag;
     VALUE key;
     int semid, shmid;
-    size_t len, real, incr;
+    size_t len, real;
     off_t offset;
     char *path, *template;
 } mm_mmap;
