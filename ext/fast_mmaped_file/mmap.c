@@ -226,12 +226,12 @@ VALUE mm_init(VALUE obj, VALUE fname) {
     }
 
     addr = mmap(0, size, pmode, vscope, fd, offset);
-    close(fd);
 
     if (addr == MAP_FAILED || !addr) {
+        close(fd);
         rb_raise(rb_eArgError, "mmap failed (%d)", errno);
     }
-
+    i_mm->t->fd = fd;
     i_mm->t->addr = addr;
     i_mm->t->len = size;
     if (!init) {

@@ -51,9 +51,9 @@ describe Prometheus::Client::MmapedDict do
     end
 
     after do
-      mmaped_file.close
-      Prometheus::Client::Helper::FileLocker.unlock(locked_file)
-      File.unlink(locked_file)
+      mmaped_file.close if File.exist?(mmaped_file.filepath)
+      Prometheus::Client::Helper::FileLocker.unlock(locked_file) if File.exist?(mmaped_file.filepath)
+      File.unlink(locked_file) if File.exist?(mmaped_file.filepath)
     end
 
     it '#read_all_values' do
@@ -82,21 +82,38 @@ describe Prometheus::Client::MmapedDict do
       expect(positions).to eq({ 'foo' => 16, 'bar' => 32 })
     end
 
-    it '#write_value' do
-      # Reload dictionary
-      data = described_class.new(mmaped_file)
-      data.write_value('new value', 500)
-      # Overwrite existing values
-      data.write_value('foo', 200)
-      data.write_value('bar', 300)
+    describe '#write_value' do
+      it 'writes values' do
+        # Reload dictionary
+        #
+        data = described_class.new(mmaped_file)
+        data.write_value('new value', 500)
+        # Overwrite existing values
+        data.write_value('foo', 200)
+        data.write_value('bar', 300)
 
-      values = described_class.read_all_values(locked_file)
+        values = described_class.read_all_values(locked_file)
 
-      expect(values.count).to eq(3)
+        expect(values.count).to eq(3)
 
-      expect(values[0]).to eq(['foo', 200])
-      expect(values[1]).to eq(['bar', 300])
-      expect(values[2]).to eq(['new value', 500])
+        expect(values[0]).to eq(['foo', 200])
+        expect(values[1]).to eq(['bar', 300])
+        expect(values[2]).to eq(['new value', 500])
+      end
+
+      context 'when mmaped_file got deleted' do
+        it 'is able to write to and expand metrics file' do
+          data = described_class.new(mmaped_file)
+          data.write_value('new value', 500)
+          FileUtils.rm(mmaped_file.filepath)
+
+          1000.times do |i|
+            data.write_value("new new value #{i}", 567)
+          end
+
+          expect(File.exist?(locked_file)).not_to be_truthy
+        end
+      end
     end
   end
 end

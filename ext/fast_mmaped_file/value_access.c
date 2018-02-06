@@ -12,24 +12,32 @@
 
 #include "utils.h"
 
-static int open_and_extend_file(mm_ipc *i_mm, size_t len, int *fd_p) {
-    int fd;
+static int close_file(mm_ipc *i_mm) {
+    int rv = close(i_mm->t->fd);
+    i_mm->t->fd = 0;
+    return rv;
+}
 
-    if ((fd = open(i_mm->t->path, i_mm->t->smode)) == -1) {
-        return with_exception(rb_eArgError, "Can't open %s", i_mm->t->path);
+static int open_and_extend_file(mm_ipc *i_mm, size_t len) {
+    if (i_mm->t->fd == 0) {
+        int fd = i_mm->t->fd;
+
+        if ((fd = open(i_mm->t->path, i_mm->t->smode)) == -1) {
+            return with_exception(rb_eArgError, "%s: Can't open %s", __FILE__, i_mm->t->path);
+        }
+        i_mm->t->fd = fd;
     }
 
-    if (lseek(fd, len - i_mm->t->len - 1, SEEK_END) == -1) {
-        close(fd);
+    if (lseek(i_mm->t->fd, len - i_mm->t->len - 1, SEEK_END) == -1) {
+        close_file(i_mm);
         return with_exception(rb_eIOError, "Can't lseek %zu", len - i_mm->t->len - 1);
     }
 
-    if (write(fd, "\000", 1) != 1) {
-        close(fd);
+    if (write(i_mm->t->fd, "\000", 1) != 1) {
+        close_file(i_mm);
         return with_exception(rb_eIOError, "Can't extend %s", i_mm->t->path);
     }
 
-    *fd_p = fd;
     return SUCCESS;
 }
 
@@ -46,8 +54,8 @@ static int perform_munmap(mm_ipc *i_mm) {
     return SUCCESS;
 }
 
-static int perform_mmap(mm_ipc *i_mm, int fd, size_t len) {
-    MMAP_RETTYPE addr = mmap(0, len, i_mm->t->pmode, i_mm->t->vscope, fd, i_mm->t->offset);
+static int perform_mmap(mm_ipc *i_mm, size_t len) {
+    MMAP_RETTYPE addr = mmap(0, len, i_mm->t->pmode, i_mm->t->vscope, i_mm->t->fd, i_mm->t->offset);
 
     if (addr == MAP_FAILED) {
         return with_exception(rb_eArgError, "mmap failed");
@@ -69,19 +77,13 @@ static int expand(mm_ipc *i_mm, size_t len) {
         return FAILURE;
     }
 
-    int fd = 0;
-
-    if (!open_and_extend_file(i_mm, len, &fd)) {
+    if (!open_and_extend_file(i_mm, len)) {
         return FAILURE;
     }
 
-    if (!perform_mmap(i_mm, fd, len)) {
-        close(fd);
+    if (!perform_mmap(i_mm, len)) {
+        close_file(i_mm);
         return FAILURE;
-    }
-
-    if (close(fd) == -1) {
-        return with_exception(rb_eArgError, "Can't close %s", i_mm->t->path);
     }
 
     if ((i_mm->t->flag & MM_LOCK) && mlock(i_mm->t->addr, len) == -1) {
