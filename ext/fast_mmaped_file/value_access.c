@@ -22,19 +22,19 @@ static int open_and_extend_file(mm_ipc *i_mm, size_t len) {
         int fd;
 
         if ((fd = open(i_mm->t->path, i_mm->t->smode)) == -1) {
-            return with_exception(rb_eArgError, "%s: Can't open %s", __FILE__, i_mm->t->path);
+            return with_exception_errno(rb_eArgError, "%s: Can't open %s", __FILE__, i_mm->t->path);
         }
         i_mm->t->fd = fd;
     }
 
     if (lseek(i_mm->t->fd, len - 1, SEEK_SET) == -1) {
         close_file(i_mm);
-        return with_exception(rb_eIOError, "Can't lseek %zu", len - 1);
+        return with_exception_errno(rb_eIOError, "Can't lseek %zu", len - 1);
     }
 
     if (write(i_mm->t->fd, "\000", 1) != 1) {
         close_file(i_mm);
-        return with_exception(rb_eIOError, "Can't extend %s", i_mm->t->path);
+        return with_exception_errno(rb_eIOError, "Can't extend %s", i_mm->t->path);
     }
     i_mm->t->len = len;
 
@@ -44,7 +44,7 @@ static int open_and_extend_file(mm_ipc *i_mm, size_t len) {
 static int perform_munmap(mm_ipc *i_mm) {
     if (i_mm->t->addr != NULL && munmap(i_mm->t->addr, i_mm->t->len)) {
         i_mm->t->addr = NULL;
-        return with_exception(rb_eArgError, "munmap failed");
+        return with_exception_errno(rb_eArgError, "munmap failed");
     }
 
     i_mm->t->addr = NULL;
@@ -58,7 +58,7 @@ static int perform_mmap(mm_ipc *i_mm, size_t len) {
     MMAP_RETTYPE addr = mmap(0, len, i_mm->t->pmode, i_mm->t->vscope, i_mm->t->fd, i_mm->t->offset);
 
     if (addr == MAP_FAILED) {
-        return with_exception(rb_eArgError, "mmap failed");
+        return with_exception_errno(rb_eArgError, "mmap failed");
     }
 
     i_mm->t->addr = addr;
@@ -87,7 +87,7 @@ static int expand(mm_ipc *i_mm, size_t len) {
     }
 
     if ((i_mm->t->flag & MM_LOCK) && mlock(i_mm->t->addr, len) == -1) {
-        return with_exception(rb_eArgError, "mlock(%d)", errno);
+        return with_exception_errno(rb_eArgError, "mlock(%d)", errno);
     }
 
     return SUCCESS;

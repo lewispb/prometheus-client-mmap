@@ -16,5 +16,6 @@
 NORETURN(void raise_last_exception());
 void save_exception(VALUE exception, const char *fmt, ...);
 int with_exception(VALUE exception, const char *fmt, ...);
+int with_exception_errno(VALUE exception, const char *fmt, ...);
 
 #endif
