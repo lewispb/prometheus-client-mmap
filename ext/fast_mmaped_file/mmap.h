@@ -25,11 +25,10 @@ typedef struct {
     int smode, pmode, vscope;
     int advice, flag;
     VALUE key;
-    int semid, shmid;
     size_t len, real;
     off_t offset;
     int fd;
-    char *path, *template;
+    char *path;
 } mm_mmap;
 
 typedef struct {
