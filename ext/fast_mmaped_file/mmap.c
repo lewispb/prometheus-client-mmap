@@ -166,6 +166,7 @@ VALUE mm_s_alloc(VALUE obj) {
     res = Data_Make_Struct(obj, mm_ipc, 0, mm_free, i_mm);
     i_mm->t = ALLOC_N(mm_mmap, 1);
     MEMZERO(i_mm->t, mm_mmap, 1);
+    i_mm->t->fd = -1;
     return res;
 }
 

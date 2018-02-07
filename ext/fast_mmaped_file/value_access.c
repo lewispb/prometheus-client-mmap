@@ -14,11 +14,11 @@
 
 static void close_file(mm_ipc *i_mm) {
     close(i_mm->t->fd);
-    i_mm->t->fd = 0;
+    i_mm->t->fd = -1;
 }
 
 static int open_and_extend_file(mm_ipc *i_mm, size_t len) {
-    if (i_mm->t->fd == 0) {
+    if (i_mm->t->fd < 0) {
         int fd;
 
         if ((fd = open(i_mm->t->path, i_mm->t->smode)) == -1) {

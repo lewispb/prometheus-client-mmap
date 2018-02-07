@@ -39,7 +39,7 @@ typedef struct {
 
 #define GET_MMAP(obj, i_mm, t_modify)                                                                \
     Data_Get_Struct(obj, mm_ipc, i_mm);                                                              \
-    if (!i_mm->t->path || i_mm->t->fd < 3 || i_mm->t->addr == NULL || i_mm->t->addr == MAP_FAILED) { \
+    if (!i_mm->t->path || i_mm->t->fd < 0 || i_mm->t->addr == NULL || i_mm->t->addr == MAP_FAILED) { \
         rb_raise(rb_eIOError, "unmapped file");                                                      \
     }                                                                                                \
     if ((t_modify & MM_MODIFY) && (i_mm->t->flag & MM_FROZEN)) {                                     \
