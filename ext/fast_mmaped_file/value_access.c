@@ -19,7 +19,7 @@ static void close_file(mm_ipc *i_mm) {
 
 static int open_and_extend_file(mm_ipc *i_mm, size_t len) {
     if (i_mm->t->fd == 0) {
-        int fd = i_mm->t->fd;
+        int fd;
 
         if ((fd = open(i_mm->t->path, i_mm->t->smode)) == -1) {
             return with_exception(rb_eArgError, "%s: Can't open %s", __FILE__, i_mm->t->path);
@@ -27,15 +27,16 @@ static int open_and_extend_file(mm_ipc *i_mm, size_t len) {
         i_mm->t->fd = fd;
     }
 
-    if (lseek(i_mm->t->fd, len - i_mm->t->len - 1, SEEK_END) == -1) {
+    if (lseek(i_mm->t->fd, len - 1, SEEK_SET) == -1) {
         close_file(i_mm);
-        return with_exception(rb_eIOError, "Can't lseek %zu", len - i_mm->t->len - 1);
+        return with_exception(rb_eIOError, "Can't lseek %zu", len - 1);
     }
 
     if (write(i_mm->t->fd, "\000", 1) != 1) {
         close_file(i_mm);
         return with_exception(rb_eIOError, "Can't extend %s", i_mm->t->path);
     }
+    i_mm->t->len = len;
 
     return SUCCESS;
 }
