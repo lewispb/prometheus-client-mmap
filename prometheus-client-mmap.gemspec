@@ -1,7 +1,6 @@
 #encoding: utf-8
 $LOAD_PATH.push File.expand_path('../lib', __FILE__)
 require 'prometheus/client/version'
-require 'rake'
 
 Gem::Specification.new do |s|
   s.name              = 'prometheus-client-mmap'

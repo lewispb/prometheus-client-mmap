@@ -11,5 +11,4 @@ extern ID sym_samples;
 
 extern VALUE prom_eParsingError;
 
-
 #endif

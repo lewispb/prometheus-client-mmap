@@ -1,7 +1,7 @@
 #ifndef FILE_PARSING_H
 #define FILE_PARSING_H
-#include <hashmap.h>
 #include <file_reading.h>
+#include <hashmap.h>
 
 typedef struct {
     char *json;

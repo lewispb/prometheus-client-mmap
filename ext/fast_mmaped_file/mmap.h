@@ -1,8 +1,8 @@
 #ifndef MMAP_H
 #define MMAP_H
 
-#include <unistd.h>
 #include <ruby.h>
+#include <unistd.h>
 
 #define MM_MODIFY 1
 #define MM_ORIGIN 2
@@ -17,20 +17,18 @@
 #define MM_TMP (1 << 5)
 
 #ifndef MMAP_RETTYPE
-#define MMAP_RETTYPE void * 
+#define MMAP_RETTYPE void *
 #endif
-
-#define EXP_INCR_SIZE 4096
 
 typedef struct {
     MMAP_RETTYPE addr;
     int smode, pmode, vscope;
     int advice, flag;
     VALUE key;
-    int semid, shmid;
-    size_t len, real, incr;
+    size_t len, real;
     off_t offset;
-    char *path, *template;
+    int fd;
+    char *path;
 } mm_mmap;
 
 typedef struct {
@@ -38,14 +36,13 @@ typedef struct {
     mm_mmap *t;
 } mm_ipc;
 
-
-#define GET_MMAP(obj, i_mm, t_modify)                             \
-    Data_Get_Struct(obj, mm_ipc, i_mm);                          \
-    if (!i_mm->t->path) {                                        \
-        rb_raise(rb_eIOError, "unmapped file");                  \
-    }                                                            \
-    if ((t_modify & MM_MODIFY) && (i_mm->t->flag & MM_FROZEN)) { \
-        rb_error_frozen("mmap");                                 \
+#define GET_MMAP(obj, i_mm, t_modify)                                                                \
+    Data_Get_Struct(obj, mm_ipc, i_mm);                                                              \
+    if (!i_mm->t->path || i_mm->t->fd < 0 || i_mm->t->addr == NULL || i_mm->t->addr == MAP_FAILED) { \
+        rb_raise(rb_eIOError, "unmapped file");                                                      \
+    }                                                                                                \
+    if ((t_modify & MM_MODIFY) && (i_mm->t->flag & MM_FROZEN)) {                                     \
+        rb_error_frozen("mmap");                                                                     \
     }
 
 VALUE mm_s_alloc(VALUE obj);
