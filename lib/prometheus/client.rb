@@ -29,6 +29,11 @@ module Prometheus
         configuration.pid_provider.call
       end
 
+      def reset!
+        @registry = nil
+        ::Prometheus::Client::MmapedValue.reset_and_reinitialize
+      end
+
       def reinitialize_on_pid_change
         ::Prometheus::Client::MmapedValue.reinitialize_on_pid_change
       end
