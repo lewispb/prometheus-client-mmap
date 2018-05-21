@@ -79,6 +79,7 @@ parsing Address-Sanitizer:
   before_script:
     - apt-get update
     - apt-get install -y libasan4 ruby ruby-dev gem build-essential
+  allow_failure: true
   script:
     - gem install bundler rake
     - bundle install
