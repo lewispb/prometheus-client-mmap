@@ -36,6 +36,45 @@ describe Prometheus::Client::MmapedDict do
     end
   end
 
+  describe 'read on boundary conditions' do
+    let(:locked_file) { Prometheus::Client::Helper::MmapedFile.ensure_exclusive_file }
+    let(:mmaped_file) { Prometheus::Client::Helper::MmapedFile.open(locked_file) }
+    let(:target_size) { 4096 }
+    let(:iterations) { 4096 / 32 }
+    let(:dummy_key) { '1234' }
+    let(:dummy_value) { 1.0 }
+    let(:expected) { { dummy_key => dummy_value } }
+
+    before do
+      Prometheus::Client.configuration.multiprocess_files_dir = Dir.tmpdir
+
+      data = described_class.new(Prometheus::Client::Helper::MmapedFile.open(locked_file))
+
+      # This test exercises the case when the value ends on the last byte.
+      # To generate a file like this, we create entries that require 32 bits
+      # total to store with a 7-bits padding at the end.
+      #
+      # Since there is a 1-byte header, add an entry that will occupy the
+      # next 3 bytes to start on an even boundary.
+      data.write_value(dummy_key, dummy_value)
+
+      (1..iterations - 1).each do |i|
+        text = (1000000000000 + i).to_s
+        expected[text] = i.to_f
+        data.write_value(text, i)
+      end
+
+      data.close
+    end
+
+    it 'reads all the values' do
+      values = described_class.read_all_values(locked_file)
+
+      expect(values.count).to eq(iterations)
+      expect(values).to match_array(expected.to_a)
+    end
+  end
+
   describe 'read and write values' do
     let(:locked_file) { Prometheus::Client::Helper::MmapedFile.ensure_exclusive_file }
     let(:mmaped_file) { Prometheus::Client::Helper::MmapedFile.open(locked_file) }
