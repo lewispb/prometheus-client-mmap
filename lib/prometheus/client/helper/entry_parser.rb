@@ -66,7 +66,7 @@ module Prometheus
               value_offset = entry_len + padding_len # align to 8 bytes
               pos += value_offset
 
-              if value_offset > 0 && (pos + VALUE_BYTES) < size # if positions are safe
+              if value_offset > 0 && (pos + VALUE_BYTES) <= size # if positions are safe
                 yielder.yield data, encoded_len, value_offset, pos
               else
                 raise ParsingError, "data slice is nil at pos #{pos}" unless ignore_errors
