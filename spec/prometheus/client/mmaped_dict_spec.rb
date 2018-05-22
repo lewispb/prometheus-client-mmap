@@ -51,14 +51,30 @@ describe Prometheus::Client::MmapedDict do
       data = described_class.new(Prometheus::Client::Helper::MmapedFile.open(locked_file))
 
       # This test exercises the case when the value ends on the last byte.
-      # To generate a file like this, we create entries that require 32 bits
-      # total to store with a 7-bits padding at the end.
+      # To generate a file like this, we create entries that require 32 bytes
+      # total to store with 7 bytes of padding at the end.
       #
-      # Since there is a 1-byte header, add an entry that will occupy the
-      # next 3 bytes to start on an even boundary.
+      # To make things align evenly against 4096 bytes, add a dummy entry that will occupy the
+      # next 3 bytes to start on a 32-byte boundary. The file structure looks like:
+      #
+      # Bytes 0-3  : Total used size of file
+      # Bytes 4-7  : Padding
+      # Bytes 8-11 : Length of '1234' (4)
+      # Bytes 12-15: '1234'
+      # Bytes 24-31: 1.0
+      # Bytes 32-35: Length of '1000000000000' (13)
+      # Bytes 36-48: '1000000000000'
+      # Bytes 49-55: Padding
+      # Bytes 56-63: 0.0
+      # Bytes 64-67: Length of '1000000000001' (13)
+      # Bytes 68-80: '1000000000001'
+      # Bytes 81-87: Padding
+      # Bytes 88-95: 1.0
+      # ...
       data.write_value(dummy_key, dummy_value)
 
       (1..iterations - 1).each do |i|
+        # Using a 13-byte string
         text = (1000000000000 + i).to_s
         expected[text] = i.to_f
         data.write_value(text, i)
@@ -67,7 +83,7 @@ describe Prometheus::Client::MmapedDict do
       data.close
     end
 
-    it 'reads all the values' do
+    it '#read_all_values' do
       values = described_class.read_all_values(locked_file)
 
       expect(values.count).to eq(iterations)
