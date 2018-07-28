@@ -38,7 +38,7 @@ builder:centos_7:
     - /usr/local/rvm/bin/rvm install 2.4
     - /usr/local/rvm/bin/rvm 2.4 do gem install bundler rake
     - /usr/local/rvm/bin/rvm 2.4 do bundle install -j $(nproc)
-    - /usr/local/rvm/bin/rvm 2.4 do rake compile
+    - /usr/local/rvm/bin/rvm 2.4 do rake compile -- --fail-on-warning
   script:
     - /usr/local/rvm/bin/rvm 2.4 do rake spec
 
@@ -103,7 +103,7 @@ before_script:
   - gem install rake bundler --no-ri --no-rdoc
   - bundle install -j $(nproc) --path vendor
   - gcc --version
-  - bundle exec rake compile
+  - bundle exec rake compile -- --fail-on-warning
 
 pages:
   image: ruby:2.4
