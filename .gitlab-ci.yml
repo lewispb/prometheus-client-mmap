@@ -42,6 +42,19 @@ builder:centos_7:
   script:
     - /usr/local/rvm/bin/rvm 2.4 do rake spec
 
+archlinux:ruby:2.5:
+  <<: *test-job
+  image: base/archlinux
+  before_script:
+    - pacman -Sy --noconfirm git gcc make ruby ruby-bundler ruby-rdoc ruby-rake
+    - bundle install
+    - bundle exec rake compile
+  script:
+    - bundle exec rake spec
+  cache:
+    key: "archlinux-ruby2.5"
+    paths:
+      - vendor/ruby
 
 fuzzbert:
   image: ruby:2.4
