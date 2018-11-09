@@ -33,7 +33,7 @@ builder:centos_7:
     - apt-get update
     - apt-get install -y curl
     - export LANG=C.UTF-8
-    - gpg --keyserver hkp://pgp.mit.edu --recv-keys 409B6B1796C275462A1703113804BB82D39DC0E3 7D2BAF1CF37B13E2069D6956105BD0E739499BDB
+    - curl -sSL https://rvm.io/mpapis.asc | gpg --import -
     - curl -sSL https://get.rvm.io | bash -s stable
     - /usr/local/rvm/bin/rvm install 2.4
     - /usr/local/rvm/bin/rvm 2.4 do gem install bundler rake
@@ -85,9 +85,9 @@ clang-format check:
   image: debian:sid-slim
   before_script:
     - apt-get update
-    - apt-get install -y clang-format-5.0
+    - apt-get install -y clang-format
   script:
-    - export OUTPUT=$(find ext/ -name '*.[ch]' | xargs clang-format-5.0 -style=file -output-replacements-xml)
+    - export OUTPUT=$(find ext/ -name '*.[ch]' | xargs clang-format -style=file -output-replacements-xml)
     - echo $OUTPUT
     - test $(echo $OUTPUT | grep -c "<replacement ") -eq 0
 
