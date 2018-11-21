@@ -181,7 +181,7 @@ prometheus_multiproc_dir=/tmp
 In multiprocess setup e.g. running under Unicorn, having worker process restart often can
 lead to performance problems when proccesing metric files. By default each process using
 Prometheus metrics will create a set of files based on that process PID. With high worker
-churn this will lead to creation of thousands of files and in turn will cause very noticable 
+churn this will lead to creation of thousands of files and in turn will cause very noticable
 slowdown when displaying metrics
 
 To reduce this problem, a surrogate process id can be used. Set of all such IDs needs
@@ -196,7 +196,7 @@ To use it add this line to your `configure` block:
 ```
 
 ## Tools
- 
+
 ###`bin/parse`
 
 This command can be used to parse metric files located on the filesystem just like a metric exporter would.
@@ -212,14 +212,11 @@ Usage: parse [options] files...
     -h, --help                       Show this message
 ```
 
-## Tests
+## Development
 
-Install necessary development gems with `bundle install` and run tests with
-rspec:
+After checking out the repo, run `bin/setup` to install dependencies. Then, run `rake spec` to run the tests. You can also run `bin/console` for an interactive prompt that will allow you to experiment.
 
-```bash
-rake
-```
+To install this gem onto your local machine, run `bundle exec rake install`.
 
 [1]: https://github.com/prometheus/prometheus
 [2]: http://rack.github.io/
