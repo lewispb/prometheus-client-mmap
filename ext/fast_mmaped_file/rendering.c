@@ -45,6 +45,11 @@ static inline int append_token(VALUE string, const entry_t *entry, const jsmntok
 
 static int append_labels(VALUE string, const entry_t *entry, const int label_count, const jsmntok_t *tokens) {
     if (label_count <= 0) {
+        if (is_pid_significant(entry)) {
+            rb_str_cat(string, "{pid=\"", 6);
+            rb_str_append(string, entry->pid);
+            rb_str_cat(string, "\"}", 2);
+        }
         return 1;
     }
 
