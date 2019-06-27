@@ -26,13 +26,14 @@ builder:centos_7:
   <<: *test-job
   image: registry.gitlab.com/gitlab-org/gitlab-omnibus-builder:centos_7-${BUILDER_IMAGE_REVISION}
 
-32bit/debian:jessie:
+i386/debian:jessie:
   <<: *test-job
   before_script:
     # This image doesn't have a compiler, so hand-install
     - apt-get update
     - apt-get install -y curl
     - export LANG=C.UTF-8
+    - gpg --keyserver hkp://keys.gnupg.net --recv-keys 409B6B1796C275462A1703113804BB82D39DC0E3 7D2BAF1CF37B13E2069D6956105BD0E739499BDB
     - curl -sSL https://rvm.io/mpapis.asc | gpg --import -
     - curl -sSL https://get.rvm.io | bash -s stable
     - /usr/local/rvm/bin/rvm install 2.4
@@ -44,9 +45,9 @@ builder:centos_7:
 
 archlinux:ruby:2.4:
   <<: *test-job
-  image: base/archlinux
+  image: archlinux/base
   before_script:
-    - pacman -Sy --noconfirm gcc make
+    - pacman -Sy --noconfirm gcc make which grep gawk procps-ng
     - gpg --keyserver hkp://keys.gnupg.net --recv-keys 409B6B1796C275462A1703113804BB82D39DC0E3 7D2BAF1CF37B13E2069D6956105BD0E739499BDB
     - curl -sSL https://get.rvm.io | bash -s stable
     - /usr/local/rvm/bin/rvm install 2.4
@@ -62,9 +63,9 @@ archlinux:ruby:2.4:
 
 archlinux:ruby:2.5:
   <<: *test-job
-  image: base/archlinux
+  image: archlinux/base
   before_script:
-    - pacman -Sy --noconfirm git gcc make ruby ruby-bundler ruby-rdoc ruby-rake
+    - pacman -Sy --noconfirm git gcc make ruby ruby-bundler ruby-rdoc ruby-rake which grep gawk procps-ng
     - bundle install
     - bundle exec rake compile
   script:
@@ -131,7 +132,8 @@ cache:
 
 before_script:
   - ruby -v
-  - gem install rake bundler --no-ri --no-rdoc
+  - gem install bundler -v 1.17.3
+  - gem install rake
   - bundle install -j $(nproc) --path vendor
   - gcc --version
   - bundle exec rake compile -- --fail-on-warning
