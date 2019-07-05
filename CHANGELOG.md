@@ -1,3 +1,7 @@
+## v0.9.7
+
+- Disable warning if prometheus_multiproc_dir is not set !35
+
 ## v0.9.6
 
 - Add missing `pid=` label for metrics without labels !31
