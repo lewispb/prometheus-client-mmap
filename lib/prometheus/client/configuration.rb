@@ -11,6 +11,7 @@ module Prometheus
       def initialize
         @value_class = ::Prometheus::Client::MmapedValue
         @initial_mmap_file_size = 4 * 1024
+        @logger = Logger.new($stdout)
         @pid_provider = Process.method(:pid)
         @multiprocess_files_dir = ENV.fetch('prometheus_multiproc_dir') do
           Dir.mktmpdir("prometheus-mmap")
