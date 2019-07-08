@@ -1,5 +1,9 @@
 ## v0.9.7
 
+- Restore Prometheus logger !36
+
+## v0.9.7
+
 - Disable warning if prometheus_multiproc_dir is not set !35
 
 ## v0.9.6
