@@ -103,6 +103,17 @@ describe Prometheus::Client::MmapedValue, :temp_metrics_dir do
             .to change { described_class.class_variable_get(:@@pid) }.from(pid).to(new_pid)
         end
 
+        it '#set logs an error' do
+          counter.set(1)
+
+          allow(counter.instance_variable_get(:@file))
+            .to receive(:write_value)
+            .and_raise('error writing value')
+          expect(Prometheus::Client.logger).to receive(:warn).and_call_original
+
+          counter.set(1)
+        end
+
         it 'reinitialize restores all used file references and resets data' do
           described_class.new(:gauge, :gauge, 'gauge', {}, :all)
           described_class.reinitialize_on_pid_change
