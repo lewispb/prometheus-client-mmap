@@ -22,6 +22,12 @@ describe Prometheus::Client::Histogram do
         described_class.new(:bar, 'bar description', {}, [5, 2.5, 10])
       end.to raise_error ArgumentError
     end
+
+    it 'raise error for accidentally missing out an argument' do
+      expect do
+        described_class.new(:bar, 'bar description', [5, 2.5, 10])
+      end.to raise_error Prometheus::Client::LabelSetValidator::InvalidLabelSetError
+    end
   end
 
   describe '#observe' do

@@ -17,6 +17,12 @@ describe Prometheus::Client::LabelSetValidator do
       expect(validator.valid?(version: 'alpha')).to eql(true)
     end
 
+    it 'raises InvalidLabelError if a label value is an array' do
+      expect do
+        validator.valid?(version: [1, 2, 3])
+      end.to raise_exception(described_class::InvalidLabelError)
+    end
+
     it 'raises Invaliddescribed_classError if a label set is not a hash' do
       expect do
         validator.valid?('invalid')
