@@ -19,14 +19,15 @@ module Prometheus
       end
 
       def valid?(labels)
-        unless labels.respond_to?(:all?)
+        unless labels.is_a?(Hash)
           raise InvalidLabelSetError, "#{labels} is not a valid label set"
         end
 
-        labels.all? do |key, _|
+        labels.all? do |key, value|
           validate_symbol(key)
           validate_name(key)
           validate_reserved_key(key)
+          validate_value(key, value)
         end
       end
 
@@ -64,6 +65,17 @@ module Prometheus
         return true unless @reserved_labels.include?(key)
 
         raise ReservedLabelError, "#{key} is reserved"
+      end
+
+      def validate_value(key, value)
+        return true if value.is_a?(String) ||
+                       value.is_a?(Numeric) ||
+                       value.is_a?(Symbol) ||
+                       value.is_a?(FalseClass) ||
+                       value.is_a?(TrueClass) ||
+                       value.nil?
+
+        raise InvalidLabelError, "#{key} does not contain a valid value (type #{value.class})"
       end
     end
   end
