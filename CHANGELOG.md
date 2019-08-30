@@ -1,3 +1,7 @@
+## v0.9.9
+
+- Do not allow label values that will corrupt the metrics !38
+
 ## v0.9.7
 
 - Restore Prometheus logger !36
