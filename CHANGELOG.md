@@ -1,3 +1,11 @@
+## v0.9.10
+
+- Extend `Prometheus::Client.reinitialize_on_pid_change` method to receive `:force` param !40
+  With `force: true` it reinitializes all metrics files.
+  With `force: false` (default) it reinitializes only on changed PID (as it was before).
+  In any case, it keeps the registry (as it was before).
+  Thus, the change is backward compatible.
+
 ## v0.9.9
 
 - Do not allow label values that will corrupt the metrics !38

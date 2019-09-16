@@ -13,28 +13,60 @@ describe Prometheus::Client do
     end
   end
 
-  describe '.reset!' do
+  context '.reset! and .reinitialize_on_pid_change' do
     let(:metric_name) { :room_temperature_celsius }
     let(:label) { { room: 'kitchen' } }
     let(:value) { 21 }
+    let(:gauge) { Prometheus::Client::Gauge.new(metric_name, 'test') }
 
-    it 'clears any existing gauges' do
+    before do
+      described_class.reset! # registering metrics will leak into other specs
+
       registry = described_class.registry
 
-      gauge = Prometheus::Client::Gauge.new(metric_name, 'test')
       gauge.set(label, value)
       registry.register(gauge)
 
       expect(registry.metrics.count).to eq(1)
       expect(registry.get(metric_name).get(label)).to eq(value)
+    end
 
-      described_class.reset!
+    describe '.reset!' do
+      it 'resets registry and clears existing metrics' do
+        described_class.reset!
 
-      registry = described_class.registry
-      expect(registry.metrics.count).to eq(0)
+        registry = described_class.registry
+        expect(registry.metrics.count).to eq(0)
 
-      registry.register(gauge)
-      expect(registry.get(metric_name).get(label)).not_to eq(value)
+        registry.register(gauge)
+        expect(registry.get(metric_name).get(label)).not_to eq(value)
+      end
+    end
+
+    describe '.reinitialize_on_pid_change' do
+      context 'with force: false' do
+        it 'calls `MmapedValue.reinitialize_on_pid_change`' do
+          expect(Prometheus::Client::MmapedValue).to receive(:reinitialize_on_pid_change).and_call_original
+
+          described_class.reinitialize_on_pid_change(force: false)
+        end
+      end
+
+      context 'without explicit :force param' do
+        it 'defaults to `false` and calls `MmapedValue.reinitialize_on_pid_change`' do
+          expect(Prometheus::Client::MmapedValue).to receive(:reinitialize_on_pid_change).and_call_original
+
+          described_class.reinitialize_on_pid_change
+        end
+      end
+
+      context 'with force: true' do
+        it 'calls `MmapedValue.reset_and_reinitialize`' do
+          expect(Prometheus::Client::MmapedValue).to receive(:reset_and_reinitialize).and_call_original
+
+          described_class.reinitialize_on_pid_change(force: true)
+        end
+      end
     end
   end
 end
