@@ -31,7 +31,7 @@ module Prometheus
 
       # Resets the registry and reinitializes all metrics files.
       # Use case: clean up everything in specs `before` block,
-      # to prevent leaking the state between specs which are updaing metrics.
+      # to prevent leaking the state between specs which are updating metrics.
       def reset!
         @registry = nil
         ::Prometheus::Client::MmapedValue.reset_and_reinitialize
