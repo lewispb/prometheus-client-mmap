@@ -170,6 +170,35 @@ VALUE mm_s_alloc(VALUE obj) {
     return res;
 }
 
+size_t next_page_boundary(size_t value) {
+    size_t page_size = sysconf(_SC_PAGESIZE);
+
+    while (page_size < value) {
+        page_size *= 2;
+    }
+
+    return page_size;
+}
+
+/* Reference implementations:
+ * mozilla: https://hg.mozilla.org/mozilla-central/file/3d846420a907/xpcom/glue/FileUtils.cpp#l71
+ * glibc: https://github.com/lattera/glibc/blob/master/sysdeps/posix/posix_fallocate.c
+ */
+int reserve_mmap_file_bytes(int fd, size_t size) {
+#if __linux__
+    /* From https://stackoverflow.com/a/22820221: The difference with
+     * ftruncate(2) is that (on file systems supporting it, e.g. Ext4)
+     * disk space is indeed reserved by posix_fallocate but ftruncate
+     * extends the file by adding holes (and without reserving disk
+     * space). */
+    return posix_fallocate(fd, 0, size);
+#else
+    /* We simplify the reference implemnetations since we generally
+     * don't need to reserve more than a page size. */
+    return ftruncate(fd, size);
+#endif
+}
+
 VALUE mm_init(VALUE obj, VALUE fname) {
     struct stat st;
     int fd, smode = 0, pmode = 0, vscope, perm, init;
@@ -206,6 +235,7 @@ VALUE mm_init(VALUE obj, VALUE fname) {
     }
 
     if (fstat(fd, &st) == -1) {
+        close(fd);
         rb_raise(rb_eArgError, "Can't stat %s", path);
     }
     size = st.st_size;
@@ -215,15 +245,19 @@ VALUE mm_init(VALUE obj, VALUE fname) {
     offset = 0;
     init = 0;
 
-    if (size == 0 && (smode & O_RDWR)) {
-        if (lseek(fd, INITIAL_SIZE - 1, SEEK_END) == -1) {
-            rb_raise(rb_eIOError, "Can't lseek %zu", INITIAL_SIZE - 1);
-        }
-        if (write(fd, "\000", 1) != 1) {
-            rb_raise(rb_eIOError, "Can't extend %s", path);
-        }
+    if (size == 0) {
         init = 1;
         size = INITIAL_SIZE;
+    }
+
+    /* We need to ensure the underlying file descriptor is at least a page size.
+     * Otherwise, we could get a SIGBUS error if mmap() attempts to read or write
+     * past the file. */
+    size_t reserve_size = next_page_boundary(size);
+
+    if (reserve_mmap_file_bytes(fd, reserve_size) != 0) {
+        close(fd);
+        rb_raise(rb_eIOError, "Can't reserve %zu bytes for memory-mapped file", reserve_size);
     }
 
     addr = mmap(0, size, pmode, vscope, fd, offset);
