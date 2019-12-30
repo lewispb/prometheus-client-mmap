@@ -86,11 +86,10 @@ clang-format check:
   image: debian:sid-slim
   before_script:
     - apt-get update
-    - apt-get install -y clang-format
+    - apt-get install -y clang-format git
   script:
-    - export OUTPUT=$(find ext/ -name '*.[ch]' | xargs clang-format -style=file -output-replacements-xml)
-    - echo $OUTPUT
-    - test $(echo $OUTPUT | grep -c "<replacement ") -eq 0
+    - find ext/ -name '*.[ch]' | xargs clang-format -style=file -i
+    - git diff --exit-code
 
 rspec Address-Sanitizer:
   image: debian:sid-slim
