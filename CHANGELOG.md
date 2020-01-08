@@ -1,3 +1,9 @@
+## v0.10.0
+
+- Eliminate SIGBUS errors in parsing metrics !43
+- Make it easier to diagnose clang-format failures !44
+- Add Ruby 2.6 and 2.7 to CI builds !45
+
 ## v0.9.10
 
 - Extend `Prometheus::Client.reinitialize_on_pid_change` method to receive `:force` param !40
