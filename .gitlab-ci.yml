@@ -9,14 +9,15 @@
     paths:
       - coverage/
 
-ruby:2.2:
-  <<: *test-job
-ruby:2.3:
-  <<: *test-job
 ruby:2.4:
   <<: *test-job
 ruby:2.5:
   <<: *test-job
+ruby:2.6:
+  <<: *test-job
+ruby:2.7:
+  <<: *test-job
+
 
 builder:centos_6:
   <<: *test-job
@@ -76,7 +77,7 @@ archlinux:ruby:2.5:
       - vendor/ruby
 
 fuzzbert:
-  image: ruby:2.4
+  image: ruby:2.6
   variables:
     prometheus_multiproc_dir: tmp/
   script:
@@ -138,10 +139,10 @@ before_script:
   - bundle exec rake compile -- --fail-on-warning
 
 pages:
-  image: ruby:2.4
+  image: ruby:2.6
   stage: deploy
   dependencies:
-    - ruby:2.4
+    - ruby:2.6
   script:
     - mv coverage/ public/
   artifacts:
