@@ -27,11 +27,11 @@ describe Prometheus::Client::MmapedDict do
         tmp_file.truncate(above_minimum_size)
       end
 
-      it 'is initialized with the same size' do
+      it 'is initialized with the a page size' do
         described_class.new(tmp_mmaped_file)
 
         tmp_file.open
-        expect(tmp_file.size).to eq(above_minimum_size)
+        expect(tmp_file.size).to eq(4096);
       end
     end
   end

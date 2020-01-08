@@ -32,12 +32,13 @@ describe Prometheus::Client::Helper::MmapedFile do
 
     context 'when initial mmap size is larger' do
       let (:initial_mmap_file_size) { 9999 }
+
       before do
         allow_any_instance_of(described_class).to receive(:initial_mmap_file_size).and_return(initial_mmap_file_size)
       end
 
       it 'creates a file with increased minimum initial size' do
-        expect(File.size(subject.filepath)).to eq(initial_mmap_file_size)
+        expect(File.size(subject.filepath)).to eq(16384);
       end
     end
   end
