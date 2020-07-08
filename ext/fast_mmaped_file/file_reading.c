@@ -1,8 +1,8 @@
+#include "file_reading.h"
+
 #include <errno.h>
 #include <fcntl.h>
-#include <ruby.h>
 
-#include "file_reading.h"
 #include "utils.h"
 
 static int file_open(file_t *source, const char *filepath) {

@@ -1,9 +1,9 @@
+#include "file_parsing.h"
+
 #include <hashmap.h>
 #include <jsmn.h>
-#include <ruby.h>
 
 #include "file_format.h"
-#include "file_parsing.h"
 #include "globals.h"
 #include "utils.h"
 

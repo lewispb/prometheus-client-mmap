@@ -2,6 +2,7 @@
 #define FILE_PARSING_H
 #include <file_reading.h>
 #include <hashmap.h>
+#include <ruby.h>
 
 typedef struct {
     char *json;

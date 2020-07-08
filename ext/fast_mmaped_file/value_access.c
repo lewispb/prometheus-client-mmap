@@ -1,15 +1,13 @@
-#include <ruby.h>
-#include <ruby/intern.h>
+#include "value_access.h"
 
 #include <errno.h>
 #include <fcntl.h>
+#include <ruby/intern.h>
 #include <sys/mman.h>
 #include <unistd.h>
 
 #include "file_format.h"
 #include "mmap.h"
-#include "value_access.h"
-
 #include "utils.h"
 
 static void close_file(mm_ipc *i_mm) {

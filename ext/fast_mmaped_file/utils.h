@@ -1,5 +1,6 @@
 #ifndef UNUSED_H
 #define UNUSED_H
+#include <ruby.h>
 
 #ifdef UNUSED
 #elif defined(__GNUC__)
