@@ -1,20 +1,17 @@
 #include <errno.h>
-#include <ruby.h>
-#include <ruby/intern.h>
-
-#include <sys/mman.h>
-
 #include <hashmap.h>
 #include <jsmn.h>
-
-#include "globals.h"
-#include "utils.h"
-#include "value_access.h"
+#include <ruby.h>
+#include <ruby/intern.h>
+#include <sys/mman.h>
 
 #include "file_parsing.h"
 #include "file_reading.h"
+#include "globals.h"
 #include "mmap.h"
 #include "rendering.h"
+#include "utils.h"
+#include "value_access.h"
 
 VALUE MMAPED_FILE = Qnil;
 

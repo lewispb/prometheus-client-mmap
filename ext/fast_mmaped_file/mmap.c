@@ -1,11 +1,11 @@
+#include "mmap.h"
+
 #include <errno.h>
 #include <fcntl.h>
-#include <ruby.h>
 #include <ruby/util.h>
 #include <sys/mman.h>
 
 #include "file_format.h"
-#include "mmap.h"
 #include "utils.h"
 
 #if 0

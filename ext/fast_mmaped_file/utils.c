@@ -1,7 +1,6 @@
-#include <errno.h>
-#include <ruby.h>
-
 #include "utils.h"
+
+#include <errno.h>
 
 static void rb_save_exception(VALUE exception, VALUE message) {
     VALUE current_thread = rb_thread_current();

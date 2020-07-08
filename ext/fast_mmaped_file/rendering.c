@@ -1,9 +1,10 @@
+#include "rendering.h"
+
 #include <float.h>
 #include <jsmn.h>
 
 #include "file_parsing.h"
 #include "globals.h"
-#include "rendering.h"
 #include "utils.h"
 
 #ifndef DBL_DECIMAL_DIG
