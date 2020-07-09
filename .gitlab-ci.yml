@@ -96,13 +96,13 @@ rspec Address-Sanitizer:
   image: debian:sid-slim
   before_script:
     - apt-get update
-    - apt-get install -y libasan4 ruby ruby-dev gem build-essential
+    - apt-get install -y libasan5 ruby ruby-dev gem build-essential
   allow_failure: true
   script:
     - gem install bundler rake
     - bundle install
     - rake compile -- --enable-address-sanitizer
-    - export LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libasan.so.4
+    - export LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libasan.so.5
     - export ASAN_OPTIONS=atexit=true:verbosity=1
     - bundle exec rspec > /dev/null
 
@@ -110,7 +110,7 @@ parsing Address-Sanitizer:
   image: debian:sid-slim
   before_script:
     - apt-get update
-    - apt-get install -y libasan4 ruby ruby-dev gem build-essential
+    - apt-get install -y libasan5 ruby ruby-dev gem build-essential
   allow_failure: true
   script:
     - gem install bundler rake
@@ -121,7 +121,7 @@ parsing Address-Sanitizer:
     - DB_FILE=$(basename $(find tmp -name '*.db' | head -n 1))
     - test -n $DB_FILE
     - for ((i=1;i<=100;i++)); do cp tmp/$DB_FILE tmp/$i$DB_FILE; done
-    - export LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libasan.so.4
+    - export LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libasan.so.5
     - export ASAN_OPTIONS=atexit=true:verbosity=1
     - export LSAN_OPTIONS=suppressions=known-leaks-suppression.txt
     - bundle exec bin/parse -t tmp/*.db > /dev/null
