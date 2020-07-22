@@ -1,3 +1,10 @@
+## v0.11.0
+
+- Include filename in IOError exception !47
+- Fix clang-format violations !49
+- CI: use libasan5 !50
+- Truncate MmappedDict#inspect output !51
+
 ## v0.10.0
 
 - Eliminate SIGBUS errors in parsing metrics !43
