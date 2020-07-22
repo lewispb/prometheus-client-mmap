@@ -111,6 +111,13 @@ describe Prometheus::Client::MmapedDict do
       File.unlink(locked_file) if File.exist?(mmaped_file.filepath)
     end
 
+    it '#inspect' do
+      data = described_class.new(Prometheus::Client::Helper::MmapedFile.open(locked_file))
+
+      expect(data.inspect).to match(/#{described_class}:0x/)
+      expect(data.inspect).not_to match(/@position/)
+    end
+
     it '#read_all_values' do
       values = described_class.read_all_values(locked_file)
 
