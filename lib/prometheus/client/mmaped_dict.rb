@@ -57,6 +57,10 @@ module Prometheus
         Prometheus::Client.logger.warn("munmap raised error #{e}")
       end
 
+      def inspect
+        "#<#{self.class}:0x#{(object_id << 1).to_s(16)}>"
+      end
+
       private
 
       def init_value(key)
