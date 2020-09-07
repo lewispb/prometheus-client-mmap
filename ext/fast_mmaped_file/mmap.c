@@ -42,7 +42,6 @@ static VALUE mm_str(VALUE obj, int modify) {
     GET_MMAP(obj, i_mm, modify & ~MM_ORIGIN);
     if (modify & MM_MODIFY) {
         if (i_mm->t->flag & MM_FROZEN) rb_error_frozen("mmap");
-        if (!OBJ_TAINTED(ret) && rb_safe_level() >= 4) rb_raise(rb_eSecurityError, "Insecure: can't modify mmap");
     }
     ret = rb_obj_alloc(rb_cString);
     if (rb_obj_tainted(obj)) {
@@ -215,13 +214,6 @@ VALUE mm_init(VALUE obj, VALUE fname) {
     fname = rb_str_to_str(fname);
     SafeStringValue(fname);
     path = StringValuePtr(fname);
-
-    {
-        if (rb_safe_level() > 0 && OBJ_TAINTED(fname)) {
-            rb_raise(rb_eSecurityError, "Insecure operation");
-        }
-        rb_secure(1);
-    }
 
     vscope = MAP_SHARED;
     size = 0;
