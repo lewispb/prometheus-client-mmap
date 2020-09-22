@@ -1,3 +1,7 @@
+## v0.12.0
+
+- Remove deprecated rb_safe_level() and rb_secure() calls !53
+
 ## v0.11.0
 
 - Include filename in IOError exception !47
