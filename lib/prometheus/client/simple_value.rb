@@ -15,6 +15,10 @@ module Prometheus
         @value += by
       end
 
+      def decrement(by = 1)
+        @value -= by
+      end
+
       def get
         @value
       end

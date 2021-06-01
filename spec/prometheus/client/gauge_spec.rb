@@ -47,4 +47,24 @@ describe Prometheus::Client::Gauge do
       end.to_not(change { gauge.get })
     end
   end
+
+  describe '#decrement' do
+    it 'decrements a metric value' do
+      gauge.set({}, 10)
+
+      expect do
+        gauge.decrement({}, 1)
+      end.to change { gauge.get }.from(10).to(9)
+    end
+
+    it 'sets a metric value for a given label set' do
+      gauge.set({ test: 'value' }, 10)
+      expect do
+        expect do
+          gauge.decrement({ test: 'value' }, 5)
+        end.to(change { gauge.get(test: 'value') }.from(10).to(5))
+      end.to_not(change { gauge.get })
+    end
+  end
+
 end
