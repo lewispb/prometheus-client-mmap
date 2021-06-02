@@ -37,13 +37,7 @@ module Prometheus
       end
 
       def decrement(amount = 1)
-        @mutex.synchronize do
-          initialize_file if pid_changed?
-
-          @value -= amount
-          write_value(@key, @value)
-          @value
-        end
+        increment(-amount)
       end
 
       def set(value)
