@@ -36,6 +36,10 @@ module Prometheus
         end
       end
 
+      def decrement(amount = 1)
+        increment(-amount)
+      end
+
       def set(value)
         @mutex.synchronize do
           initialize_file if pid_changed?
