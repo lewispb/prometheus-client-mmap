@@ -3,7 +3,7 @@
 require 'thread'
 require 'net/http'
 require 'uri'
-require 'cgi'
+require 'erb'
 
 require 'prometheus/client'
 require 'prometheus/client/formats/text'
@@ -21,7 +21,10 @@ module Prometheus
 
       attr_reader :job, :instance, :gateway, :path
 
-      def initialize(job, instance = nil, gateway = nil)
+      def initialize(job:, instance: nil, gateway: DEFAULT_GATEWAY, **kwargs)
+        raise ArgumentError, "job cannot be nil" if job.nil?
+        raise ArgumentError, "job cannot be empty" if job.empty?
+
         @mutex = Mutex.new
         @job = job
         @instance = instance
@@ -31,6 +34,8 @@ module Prometheus
 
         @http = Net::HTTP.new(@uri.host, @uri.port)
         @http.use_ssl = (@uri.scheme == 'https')
+        @http.open_timeout = kwargs[:open_timeout] if kwargs[:open_timeout]
+        @http.read_timeout = kwargs[:read_timeout] if kwargs[:read_timeout]
       end
 
       def add(registry)
@@ -66,10 +71,10 @@ module Prometheus
       end
 
       def build_path(job, instance)
-        if instance
-          format(INSTANCE_PATH, CGI::escape(job), CGI::escape(instance))
+        if instance && !instance.empty?
+          format(INSTANCE_PATH, ERB::Util::url_encode(job), ERB::Util::url_encode(instance))
         else
-          format(PATH, CGI::escape(job))
+          format(PATH, ERB::Util::url_encode(job))
         end
       end
 
