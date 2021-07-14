@@ -34,8 +34,8 @@ i386/debian:jessie:
     - apt-get update
     - apt-get install -y curl
     - export LANG=C.UTF-8
-    - gpg --keyserver hkp://keys.gnupg.net --recv-keys 409B6B1796C275462A1703113804BB82D39DC0E3 7D2BAF1CF37B13E2069D6956105BD0E739499BDB
     - curl -sSL https://rvm.io/mpapis.asc | gpg --import -
+    - curl -sSL https://rvm.io/pkuczynski.asc | gpg --import -
     - curl -sSL https://get.rvm.io | bash -s stable
     - /usr/local/rvm/bin/rvm install 2.4
     - /usr/local/rvm/bin/rvm 2.4 do gem install bundler rake
@@ -46,10 +46,10 @@ i386/debian:jessie:
 
 archlinux:ruby:2.4:
   <<: *test-job
-  image: archlinux/base
+  image: archlinux/archlinux:base
   before_script:
     - pacman -Sy --noconfirm gcc make which grep gawk procps-ng
-    - gpg --keyserver hkp://keys.gnupg.net --recv-keys 409B6B1796C275462A1703113804BB82D39DC0E3 7D2BAF1CF37B13E2069D6956105BD0E739499BDB
+    - gpg --keyserver hkp://pgp.mit.edu --recv-keys 409B6B1796C275462A1703113804BB82D39DC0E3 7D2BAF1CF37B13E2069D6956105BD0E739499BDB
     - curl -sSL https://get.rvm.io | bash -s stable
     - /usr/local/rvm/bin/rvm install 2.4
     - /usr/local/rvm/bin/rvm 2.4 do gem install bundler rake
@@ -64,7 +64,7 @@ archlinux:ruby:2.4:
 
 archlinux:ruby:2.5:
   <<: *test-job
-  image: archlinux/base
+  image: archlinux/archlinux:base
   before_script:
     - pacman -Sy --noconfirm git gcc make ruby ruby-bundler ruby-rdoc ruby-rake which grep gawk procps-ng
     - bundle install

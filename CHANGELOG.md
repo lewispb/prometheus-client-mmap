@@ -1,3 +1,8 @@
+## v0.13.0
+
+- Gauge: add decrement method to gauge metric type !57
+- Update push.rb to use newest client_ruby code !56
+
 ## v0.12.0
 
 - Remove deprecated rb_safe_level() and rb_secure() calls !53
