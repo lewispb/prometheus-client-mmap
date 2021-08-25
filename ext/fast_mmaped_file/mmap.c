@@ -44,9 +44,6 @@ static VALUE mm_str(VALUE obj, int modify) {
         if (i_mm->t->flag & MM_FROZEN) rb_error_frozen("mmap");
     }
     ret = rb_obj_alloc(rb_cString);
-    if (rb_obj_tainted(obj)) {
-        OBJ_TAINT(ret);
-    }
     RSTRING(ret)->as.heap.ptr = i_mm->t->addr;
     RSTRING(ret)->as.heap.aux.capa = i_mm->t->len;
     RSTRING(ret)->as.heap.len = i_mm->t->real;
@@ -272,7 +269,6 @@ VALUE mm_init(VALUE obj, VALUE fname) {
     if (smode == O_WRONLY) {
         i_mm->t->flag |= MM_FIXED;
     }
-    OBJ_TAINT(obj);
     return obj;
 }
 

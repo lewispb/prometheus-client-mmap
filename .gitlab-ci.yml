@@ -17,6 +17,8 @@ ruby:2.6:
   <<: *test-job
 ruby:2.7:
   <<: *test-job
+ruby:3.0:
+  <<: *test-job
 
 
 builder:centos_6:
