@@ -1,3 +1,7 @@
+## v0.14.0
+
+- Remove deprecated taint mechanism logic
+
 ## v0.13.0
 
 - Gauge: add decrement method to gauge metric type !57
