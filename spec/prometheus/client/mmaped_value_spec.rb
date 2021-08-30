@@ -123,6 +123,17 @@ describe Prometheus::Client::MmapedValue, :temp_metrics_dir do
           expect(counter.get).not_to eq(@old_value)
         end
       end
+
+      context 'different label ordering' do
+        it 'does not care about label ordering' do
+          counter1 = described_class.new(:counter, :counter, 'ordered_counter', { label_1: 'hello', label_2: 'world', label_3: 'baz' }).increment
+          counter2 = described_class.new(:counter, :counter, 'ordered_counter', { label_2: 'world', label_3: 'baz', label_1: 'hello' }).increment
+
+          reading_counter = described_class.new(:counter, :counter, 'ordered_counter', { label_3: 'baz', label_1: 'hello', label_2: 'world' })
+
+          expect(reading_counter.get).to eq(2)
+        end
+      end
     end
   end
 end

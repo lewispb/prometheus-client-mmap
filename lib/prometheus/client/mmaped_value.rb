@@ -129,14 +129,10 @@ module Prometheus
 
 
       def rebuild_key
-        labelnames = []
-        labelvalues = []
-        @labels.each do |k, v|
-          labelnames << k
-          labelvalues << v
-        end
+        keys = @labels.keys.sort
+        values = @labels.values_at(*keys)
 
-        [@metric_name, @name, labelnames, labelvalues].to_json
+        [@metric_name, @name, keys, values].to_json
       end
 
       def write_value(key, val)
