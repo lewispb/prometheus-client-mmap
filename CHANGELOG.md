@@ -1,6 +1,10 @@
+## v0.15.0
+
+- Make labels order independent !60
+
 ## v0.14.0
 
-- Remove deprecated taint mechanism logic
+- Remove deprecated taint mechanism logic !59
 
 ## v0.13.0
 
