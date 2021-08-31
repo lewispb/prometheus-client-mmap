@@ -131,9 +131,9 @@ describe Prometheus::Client::Formats::Text do
         expect(described_class.marshal_multiprocess(temp_metrics_dir)).to eq <<-'TEXT'.gsub(/^\s+/, '')
           # HELP counter Multiprocess metric
           # TYPE counter counter
-          counter{b="1",a="1"} 1
-          counter{b="1",a="2"} 1
-          counter{b="2",a="1"} 1
+          counter{a="1",b="1"} 1
+          counter{a="1",b="2"} 1
+          counter{a="2",b="1"} 1
           # HELP gauge Multiprocess metric
           # TYPE gauge gauge
           gauge{b="1"} 1
@@ -182,9 +182,9 @@ describe Prometheus::Client::Formats::Text do
         expect(described_class.marshal_multiprocess(temp_metrics_dir)).to eq <<-'TEXT'.gsub(/^\s+/, '')
           # HELP counter Multiprocess metric
           # TYPE counter counter
-          counter{b="1",a="1"} 1
-          counter{b="1",a="2"} 1
-          counter{b="2",a="1"} 1
+          counter{a="1",b="1"} 1
+          counter{a="1",b="2"} 1
+          counter{a="2",b="1"} 1
           # HELP gauge Multiprocess metric
           # TYPE gauge gauge
           gauge{b="1"} 1
