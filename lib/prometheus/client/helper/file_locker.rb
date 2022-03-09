@@ -25,7 +25,10 @@ module Prometheus
               @file_locks ||= {}
               return false unless @file_locks[filepath]
 
-              @file_locks.delete(filepath).flock(File::LOCK_UN)
+              file = @file_locks[filepath]
+              file.flock(File::LOCK_UN)
+              file.close
+              @file_locks.delete(filepath)
             end
           end
 
@@ -34,6 +37,7 @@ module Prometheus
               @file_locks ||= {}
               @file_locks.values.each do |file|
                 file.flock(File::LOCK_UN)
+                file.close
               end
 
               @file_locks = {}
