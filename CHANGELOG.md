@@ -1,3 +1,7 @@
+## v0.16.0
+
+- Make sure on reset we release file descriptors for open files !63
+
 ## v0.15.0
 
 - Make labels order independent !60
