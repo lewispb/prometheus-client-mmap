@@ -29,22 +29,17 @@ builder:centos_7:
   <<: *test-job
   image: registry.gitlab.com/gitlab-org/gitlab-omnibus-builder:centos_7-${BUILDER_IMAGE_REVISION}
 
-i386/debian:jessie:
+i386/debian:bullseye:
   <<: *test-job
   before_script:
-    # This image doesn't have a compiler, so hand-install
     - apt-get update
-    - apt-get install -y curl
+    - apt-get install -y curl ruby ruby-dev build-essential
     - export LANG=C.UTF-8
-    - curl -sSL https://rvm.io/mpapis.asc | gpg --import -
-    - curl -sSL https://rvm.io/pkuczynski.asc | gpg --import -
-    - curl -sSL https://get.rvm.io | bash -s stable
-    - /usr/local/rvm/bin/rvm install 2.4
-    - /usr/local/rvm/bin/rvm 2.4 do gem install bundler rake
-    - /usr/local/rvm/bin/rvm 2.4 do bundle install -j $(nproc)
-    - /usr/local/rvm/bin/rvm 2.4 do rake compile -- --fail-on-warning
+    - gem install bundler rake
+    - bundle install -j $(nproc)
+    - bundle exec rake compile -- --fail-on-warning
   script:
-    - /usr/local/rvm/bin/rvm 2.4 do rake spec
+    - bundle exec rake spec
 
 archlinux:ruby:2.4:
   <<: *test-job
@@ -86,7 +81,7 @@ fuzzbert:
     - bundle exec fuzzbert fuzz/**/fuzz_*.rb --handler PrintAndExitHandler --limit 10000
 
 clang-format check:
-  image: debian:sid-slim
+  image: debian:bullseye-slim
   before_script:
     - apt-get update
     - apt-get install -y clang-format git
@@ -95,7 +90,7 @@ clang-format check:
     - git diff --exit-code
 
 rspec Address-Sanitizer:
-  image: debian:sid-slim
+  image: debian:bullseye-slim
   before_script:
     - apt-get update
     - apt-get install -y libasan5 ruby ruby-dev gem build-essential
@@ -109,7 +104,7 @@ rspec Address-Sanitizer:
     - bundle exec rspec > /dev/null
 
 parsing Address-Sanitizer:
-  image: debian:sid-slim
+  image: debian:bullseye-slim
   before_script:
     - apt-get update
     - apt-get install -y libasan5 ruby ruby-dev gem build-essential
