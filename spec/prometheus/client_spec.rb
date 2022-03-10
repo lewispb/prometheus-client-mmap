@@ -20,10 +20,10 @@ describe Prometheus::Client do
     let(:gauge) { Prometheus::Client::Gauge.new(metric_name, 'test') }
 
     before do
+      described_class.cleanup!
       described_class.reset! # registering metrics will leak into other specs
 
       registry = described_class.registry
-
       gauge.set(label, value)
       registry.register(gauge)
 
@@ -33,6 +33,7 @@ describe Prometheus::Client do
 
     describe '.reset!' do
       it 'resets registry and clears existing metrics' do
+        described_class.cleanup!
         described_class.reset!
 
         registry = described_class.registry

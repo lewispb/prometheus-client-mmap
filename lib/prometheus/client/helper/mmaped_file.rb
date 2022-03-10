@@ -23,6 +23,7 @@ module Prometheus
 
         def close
           munmap
+          FileLocker.unlock(filepath)
         end
 
         private

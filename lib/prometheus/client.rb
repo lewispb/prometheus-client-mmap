@@ -37,6 +37,10 @@ module Prometheus
         ::Prometheus::Client::MmapedValue.reset_and_reinitialize
       end
 
+      def cleanup!
+        Dir.glob("#{configuration.multiprocess_files_dir}/*.db").each { |f| File.unlink(f) if File.exist?(f) }
+      end
+
       # With `force: false`: reinitializes metric files only for processes with the changed PID.
       # With `force: true`: reinitializes all metrics files.
       # Always keeps the registry.

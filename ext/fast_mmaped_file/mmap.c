@@ -353,5 +353,8 @@ VALUE mm_unmap(VALUE obj) {
         }
         i_mm->t->path = NULL;
     }
+
+    close(i_mm->t->fd);
+
     return Qnil;
 }
