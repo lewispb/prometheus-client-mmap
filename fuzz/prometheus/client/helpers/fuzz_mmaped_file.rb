@@ -29,7 +29,10 @@ module MmapedFileHelper
   rescue Prometheus::Client::Helper::EntryParser::ParsingError
   rescue PrometheusParsingError
   ensure
-    f.close
+    # fuzzbert wraps the process in a trap context. Ruby doesn't allow
+    # mutexes to be synchronized in that context, so we need to spawn another
+    # thread to close the file.
+    Thread.new { f.close }.join(0.5)
   end
 end
 
