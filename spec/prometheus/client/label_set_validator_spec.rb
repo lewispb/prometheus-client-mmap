@@ -69,7 +69,7 @@ describe Prometheus::Client::LabelSetValidator do
 
       expect do
         validator.validate(method: 'get', exception: 'NoMethodError')
-      end.to raise_exception(invalid)
+      end.to raise_exception(invalid, "labels must have the same signature: (expected keys: [:code, :method], got: [:exception, :method])")
     end
   end
 end
