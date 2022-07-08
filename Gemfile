@@ -7,6 +7,7 @@ def ruby_version?(constraint)
 end
 
 group :test do
+  gem 'oj', '> 3'
   gem 'json', '< 2.0' if ruby_version?('< 2.0')
   gem 'simplecov'
   gem 'rack', '< 2.0' if ruby_version?('< 2.2.2')
