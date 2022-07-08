@@ -1,3 +1,8 @@
+## v0.16.1
+
+- Improve LabelSetValidator debug messages !69
+- Properly rescue Oj exceptions !70
+
 ## v0.16.0
 
 - Make sure on reset we release file descriptors for open files !63
