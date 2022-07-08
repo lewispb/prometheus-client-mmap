@@ -1,3 +1,7 @@
+## v0.16.2
+
+- No code changes. Retagging due to extraneous file included in package.
+
 ## v0.16.1
 
 - Improve LabelSetValidator debug messages !69
