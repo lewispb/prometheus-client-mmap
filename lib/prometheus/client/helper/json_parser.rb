@@ -8,7 +8,7 @@ module Prometheus
           if defined?(Oj)
             def load(s)
               Oj.load(s)
-            rescue Oj::ParseError => e
+            rescue Oj::ParseError, EncodingError => e
               raise JSON::ParserError.new(e.message)
             end
           else
