@@ -20,10 +20,18 @@ ruby:
 builder:centos_7:
   <<: *test-job
   image: registry.gitlab.com/gitlab-org/gitlab-omnibus-builder/centos_7:${BUILDER_IMAGE_REVISION}
+  cache:
+    key: "centos_7"
+    paths:
+      - vendor/ruby
 
 builder:centos_8:
   <<: *test-job
   image: registry.gitlab.com/gitlab-org/gitlab-omnibus-builder/centos_8:${BUILDER_IMAGE_REVISION}
+  cache:
+    key: "centos_8"
+    paths:
+      - vendor/ruby
 
 i386/debian:bullseye:
   <<: *test-job
