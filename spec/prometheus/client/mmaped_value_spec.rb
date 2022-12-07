@@ -122,6 +122,13 @@ describe Prometheus::Client::MmapedValue, :temp_metrics_dir do
           expect(described_class.class_variable_get(:@@files)).to have_key('gauge_all')
           expect(counter.get).not_to eq(@old_value)
         end
+
+        it 'updates strings properly upon memory expansion' do
+          described_class.new(:gauge, :gauge, 'gauge2', { label_1: 'x' * 1024 * 8 }, :all)
+
+          # This previously failed on Linux but not on macOS since mmap() may re-allocate the same region.
+          ObjectSpace.each_object(String, &:valid_encoding?)
+        end
       end
 
       context 'different label ordering' do
