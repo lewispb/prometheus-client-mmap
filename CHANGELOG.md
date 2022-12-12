@@ -1,3 +1,7 @@
+## v0.17.0
+
+- Fix crash when trying to inspect all strings !74
+
 ## v0.16.2
 
 - No code changes. Retagging due to extraneous file included in package.
