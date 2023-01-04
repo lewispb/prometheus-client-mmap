@@ -1,3 +1,7 @@
+## v0.18.0
+
+- pushgateway: add grouping_key feature !76
+
 ## v0.17.0
 
 - Fix crash when trying to inspect all strings !74
