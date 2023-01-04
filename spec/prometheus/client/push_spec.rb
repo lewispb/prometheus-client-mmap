@@ -309,11 +309,11 @@ describe Prometheus::Client::Push do
       before do
         gauge = Prometheus::Client::Gauge.new(
           :test_gauge,
-          labels: [:foo],
-          docstring: "test docstring"
+          'test docstring',
+          foo: nil
         )
         registry.register(gauge)
-        gauge.set(42, labels: { foo: "bar" })
+        gauge.set({ foo: "bar"}, 42)
       end
 
       it 'raises an error when grouping key labels conflict with metric labels' do

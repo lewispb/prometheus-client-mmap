@@ -31,8 +31,8 @@ module Prometheus
       def initialize(job:, gateway: DEFAULT_GATEWAY, grouping_key: {}, **kwargs)
         raise ArgumentError, "job cannot be nil" if job.nil?
         raise ArgumentError, "job cannot be empty" if job.empty?
-        @validator = LabelSetValidator.new(expected_labels: grouping_key.keys)
-        @validator.validate_symbols!(grouping_key)
+        @validator = LabelSetValidator.new()
+        @validator.validate(grouping_key)
 
         @mutex = Mutex.new
         @job = job
@@ -175,7 +175,7 @@ module Prometheus
         grouping_key_labels = @grouping_key.keys.to_set
 
         registry.metrics.each do |metric|
-          metric.labels.each do |label|
+            metric.values.keys.first.keys.each do |label|
             if grouping_key_labels.include?(label)
               raise LabelSetValidator::InvalidLabelSetError,
                 "label :#{label} from grouping key collides with label of the " \
