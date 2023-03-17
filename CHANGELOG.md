@@ -1,3 +1,7 @@
+## v0.19.1
+
+- No changes; v0.19.0 gem pulled in some unnecessary files.
+
 ## v0.19.0
 
 - Fix seg fault after memory is unmapped !80
