@@ -1,3 +1,7 @@
+## v0.19.0
+
+- Fix seg fault after memory is unmapped !80
+
 ## v0.18.0
 
 - pushgateway: add grouping_key feature !76
