@@ -1,4 +1,5 @@
 require 'prometheus/client/mmaped_dict'
+require 'prometheus/client/page_size'
 require 'tempfile'
 
 describe Prometheus::Client::MmapedDict do
@@ -22,6 +23,7 @@ describe Prometheus::Client::MmapedDict do
 
     describe "mmap'ed file that is above minimum size" do
       let(:above_minimum_size) { Prometheus::Client::Helper::EntryParser::MINIMUM_SIZE + 1 }
+      let(:page_size) { Prometheus::Client::PageSize.page_size }
 
       before do
         tmp_file.truncate(above_minimum_size)
@@ -31,7 +33,7 @@ describe Prometheus::Client::MmapedDict do
         described_class.new(tmp_mmaped_file)
 
         tmp_file.open
-        expect(tmp_file.size).to eq(4096);
+        expect(tmp_file.size).to eq(page_size);
       end
     end
   end
@@ -39,8 +41,9 @@ describe Prometheus::Client::MmapedDict do
   describe 'read on boundary conditions' do
     let(:locked_file) { Prometheus::Client::Helper::MmapedFile.ensure_exclusive_file }
     let(:mmaped_file) { Prometheus::Client::Helper::MmapedFile.open(locked_file) }
-    let(:target_size) { 4096 }
-    let(:iterations) { 4096 / 32 }
+    let(:page_size) { Prometheus::Client::PageSize.page_size }
+    let(:target_size) { page_size }
+    let(:iterations) { page_size / 32 }
     let(:dummy_key) { '1234' }
     let(:dummy_value) { 1.0 }
     let(:expected) { { dummy_key => dummy_value } }
@@ -54,8 +57,9 @@ describe Prometheus::Client::MmapedDict do
       # To generate a file like this, we create entries that require 32 bytes
       # total to store with 7 bytes of padding at the end.
       #
-      # To make things align evenly against 4096 bytes, add a dummy entry that will occupy the
-      # next 3 bytes to start on a 32-byte boundary. The file structure looks like:
+      # To make things align evenly against the system page size, add a dummy
+      # entry that will occupy the next 3 bytes to start on a 32-byte boundary.
+      # The filestructure looks like:
       #
       # Bytes 0-3  : Total used size of file
       # Bytes 4-7  : Padding

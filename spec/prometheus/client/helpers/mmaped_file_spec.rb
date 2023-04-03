@@ -1,5 +1,6 @@
 require 'spec_helper'
 require 'prometheus/client/helper/mmaped_file'
+require 'prometheus/client/page_size'
 
 describe Prometheus::Client::Helper::MmapedFile do
   let(:filename) { Dir::Tmpname.create('mmaped_file_') {} }
@@ -31,14 +32,15 @@ describe Prometheus::Client::Helper::MmapedFile do
     end
 
     context 'when initial mmap size is larger' do
-      let (:initial_mmap_file_size) { 9999 }
+      let(:page_size) { Prometheus::Client::PageSize.page_size }
+      let (:initial_mmap_file_size) { page_size + 1024 }
 
       before do
         allow_any_instance_of(described_class).to receive(:initial_mmap_file_size).and_return(initial_mmap_file_size)
       end
 
       it 'creates a file with increased minimum initial size' do
-        expect(File.size(subject.filepath)).to eq(16384);
+        expect(File.size(subject.filepath)).to eq(page_size * 2);
       end
     end
   end
