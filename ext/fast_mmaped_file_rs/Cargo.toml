@@ -1,0 +1,20 @@
+[package]
+name = "fast_mmaped_file_rs"
+version = "0.1.0"
+edition = "2021"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[dependencies]
+libc = "0.2"
+magnus = { git = "https://github.com/matsadler/magnus", branch = "main", features = ["rb-sys"] }
+memmap2 = "0.5"
+rb-sys = "0.9"
+
+[dev-dependencies]
+# We need the `embed` feature to run tests, but this triggers failures when building as a Gem.
+magnus = { git = "https://github.com/matsadler/magnus", branch = "main", features = ["rb-sys","embed"] }
+
+[lib]
+# Integration tests won't work if crate is only `cdylib`.
+crate-type = ["cdylib","lib"]
