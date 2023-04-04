@@ -16,6 +16,7 @@ use crate::err;
 use crate::error::MmapError;
 use crate::file_entry::FileEntry;
 use crate::map::EntryMap;
+use crate::raw_entry::RawEntry;
 use crate::util::{self, CheckedOps};
 use crate::Result;
 use crate::HEADER_SIZE;
@@ -260,23 +261,80 @@ impl MmapedFile {
     /// If no entry is present, initialize with the default
     /// value provided.
     pub fn fetch_entry(
-        _rb_self: Obj<Self>,
-        _positions: RHash,
-        _key: RString,
-        _default_value: f64,
+        rb_self: Obj<Self>,
+        positions: RHash,
+        key: RString,
+        default_value: f64,
     ) -> magnus::error::Result<f64> {
-        unimplemented!();
+        let rs_self = &*rb_self;
+        let position: Option<Fixnum> = positions.lookup(key)?;
+
+        if let Some(pos) = position {
+            let pos = pos.to_usize()?;
+            return rs_self
+                .inner(|inner| inner.load_value(pos))
+                .map_err(|e| e.into());
+        }
+
+        // CAST: no-op on 32-bit, widening on 64-bit.
+        let used = rs_self.inner(|inner| inner.load_used())? as usize;
+        let entry_len = RawEntry::calc_total_len(key.len())?;
+
+        while rs_self.capacity() < used.add_chk(entry_len)? {
+            rs_self.expand_to_fit(rb_self, rs_self.capacity().mul_chk(2)?)?;
+        }
+
+        let value_offset: usize = rs_self.inner_mut(|inner| {
+            // SAFETY: We must not call any Ruby code for the lifetime of this borrow.
+            unsafe { inner.initialize_entry(key.as_slice(), default_value) }
+        })?;
+
+        // CAST: no-op on 64-bit, widening on 32-bit.
+        positions.aset(key, Integer::from_u64(value_offset as u64))?;
+
+        rs_self.load_value(value_offset)
     }
 
     /// Update the value of an existing entry, if present. Otherwise create a new entry
     /// for the key.
     pub fn upsert_entry(
-        _rb_self: Obj<Self>,
-        _positions: RHash,
-        _key: RString,
-        _value: f64,
+        rb_self: Obj<Self>,
+        positions: RHash,
+        key: RString,
+        value: f64,
     ) -> magnus::error::Result<f64> {
-        unimplemented!();
+        let rs_self = &*rb_self;
+        let position: Option<Fixnum> = positions.lookup(key)?;
+
+        if let Some(pos) = position {
+            let pos = pos.to_usize()?;
+            return rs_self
+                .inner_mut(|inner| {
+                    inner.save_value(pos, value)?;
+
+                    // TODO just return `value` here instead of loading it?
+                    inner.load_value(pos)
+                })
+                .map_err(|e| e.into());
+        }
+
+        // CAST: no-op on 32-bit, widening on 64-bit.
+        let used = rs_self.inner(|inner| inner.load_used())? as usize;
+        let entry_len = RawEntry::calc_total_len(key.len())?;
+
+        while rs_self.capacity() < used.add_chk(entry_len)? {
+            rs_self.expand_to_fit(rb_self, rs_self.capacity().mul_chk(2)?)?;
+        }
+
+        let value_offset: usize = rs_self.inner_mut(|inner| {
+            // SAFETY: We must not call any Ruby code for the lifetime of this borrow.
+            unsafe { inner.initialize_entry(key.as_slice(), value) }
+        })?;
+
+        // CAST: no-op on 64-bit, widening on 32-bit.
+        positions.aset(key, Integer::from_u64(value_offset as u64))?;
+
+        rs_self.load_value(value_offset)
     }
 
     /// Creates a Ruby String containing the section of the mmapped file that
