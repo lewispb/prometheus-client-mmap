@@ -245,6 +245,14 @@ impl InnerMmap {
 
         Ok(())
     }
+
+    /// Drop self, which performs an munmap(2) on the mmap,
+    /// returning the open `File` and `PathBuf` so the
+    /// caller can expand the file and re-mmap it.
+    pub fn munmap(self) -> (File, PathBuf) {
+        (self.file, self.path)
+    }
+
     // From https://stackoverflow.com/a/22820221: The difference with
     // ftruncate(2) is that (on file systems supporting it, e.g. Ext4)
     // disk space is indeed reserved by posix_fallocate but ftruncate
