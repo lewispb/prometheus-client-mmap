@@ -7,6 +7,7 @@ use std::mem::size_of;
 use crate::mmap::MmapedFile;
 
 pub mod error;
+pub mod file_info;
 mod macros;
 pub mod mmap;
 pub mod parser;
