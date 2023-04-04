@@ -1,8 +1,12 @@
 use magnus::exception::*;
 use magnus::prelude::*;
-use magnus::value::{Lazy, LazyId};
-use magnus::{define_class, exception, Ruby};
+use magnus::value::{Fixnum, Lazy, LazyId};
+use magnus::{class, define_class, exception, function, method, Ruby};
 use std::mem::size_of;
+
+use crate::mmap::MmapedFile;
+
+pub mod mmap;
 
 const MAP_SHARED: i64 = libc::MAP_SHARED as i64;
 const HEADER_SIZE: usize = 2 * size_of::<u32>();
@@ -36,6 +40,27 @@ fn init(ruby: &Ruby) -> magnus::error::Result<()> {
 
     // Initialize `PrometheusParsingError` class.
     Lazy::force(&PROM_EPARSING_ERROR, ruby);
+
+    let klass = define_class("FastMmapedFileRs", class::object())?;
+    klass.undef_default_alloc_func();
+
+    // UNWRAP: We know `MAP_SHARED` fits in a `Fixnum`.
+    klass.const_set("MAP_SHARED", Fixnum::from_i64(MAP_SHARED).unwrap())?;
+
+    klass.define_singleton_method("to_metrics", function!(MmapedFile::to_metrics, 1))?;
+
+    // Required for subclassing to work
+    klass.define_alloc_func::<MmapedFile>();
+    klass.define_singleton_method("new", method!(MmapedFile::new, -1))?;
+    klass.define_method("initialize", method!(MmapedFile::initialize, 1))?;
+    klass.define_method("slice", method!(MmapedFile::slice, -1))?;
+    klass.define_method("sync", method!(MmapedFile::sync, -1))?;
+    klass.define_method("munmap", method!(MmapedFile::munmap, 0))?;
+
+    klass.define_method("used", method!(MmapedFile::load_used, 0))?;
+    klass.define_method("used=", method!(MmapedFile::save_used, 1))?;
+    klass.define_method("fetch_entry", method!(MmapedFile::fetch_entry, 3))?;
+    klass.define_method("upsert_entry", method!(MmapedFile::upsert_entry, 3))?;
 
     Ok(())
 }
