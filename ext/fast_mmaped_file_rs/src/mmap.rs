@@ -2,6 +2,9 @@ use magnus::typed_data::Obj;
 use magnus::value::Fixnum;
 use magnus::{Integer, RArray, RClass, RHash, RString, Value};
 
+use crate::file_entry::FileEntry;
+use crate::map::EntryMap;
+
 /// A Rust struct wrapped in a Ruby object, providing access to a memory-mapped
 /// file used to store, update, and read out Prometheus metrics.
 ///
@@ -59,8 +62,13 @@ impl MmapedFile {
 
     /// Read the list of files provided from Ruby and convert them to a Prometheus
     /// metrics String.
-    pub fn to_metrics(_file_list: RArray) -> magnus::error::Result<String> {
-        unimplemented!();
+    pub fn to_metrics(file_list: RArray) -> magnus::error::Result<String> {
+        let mut map = EntryMap::new();
+        map.aggregate_files(file_list)?;
+
+        let sorted = map.into_sorted()?;
+
+        FileEntry::entries_to_string(sorted).map_err(|e| e.into())
     }
 
     /// Document-method: []
