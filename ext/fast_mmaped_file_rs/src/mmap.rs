@@ -7,6 +7,7 @@ use magnus::{block::Proc, eval, scan_args, Error, Integer, RArray, RClass, RHash
 use rb_sys::rb_str_new_static;
 use std::cell::RefCell;
 use std::fs::File;
+use std::io::{prelude::*, SeekFrom};
 use std::mem;
 use std::path::Path;
 use std::ptr::NonNull;
@@ -15,8 +16,9 @@ use crate::err;
 use crate::error::MmapError;
 use crate::file_entry::FileEntry;
 use crate::map::EntryMap;
-use crate::util;
+use crate::util::{self, CheckedOps};
 use crate::Result;
+use crate::HEADER_SIZE;
 use inner::InnerMmap;
 
 mod inner;
@@ -230,13 +232,28 @@ impl MmapedFile {
     /// Fetch the `used` header from the `.db` file, the length
     /// in bytes of the data written to the file.
     pub fn load_used(&self) -> magnus::error::Result<Integer> {
-        unimplemented!();
+        let used = self.inner(|inner| inner.load_used())?;
+
+        Ok(Integer::from_u64(used as u64))
     }
 
     /// Update the `used` header for the `.db` file, the length
     /// in bytes of the data written to the file.
-    pub fn save_used(_rb_self: Obj<Self>, _used: Fixnum) -> magnus::error::Result<Fixnum> {
-        unimplemented!();
+    pub fn save_used(rb_self: Obj<Self>, used: Fixnum) -> magnus::error::Result<Fixnum> {
+        let rs_self = &*rb_self;
+        let used_uint = used.to_u32()?;
+
+        // If the underlying mmap is smaller than the header, then resize to fit.
+        // The file has already been expanded to page size when first opened, so
+        // even if the map is less than HEADER_SIZE, we're not at risk of a
+        // SIGBUS.
+        if rs_self.capacity() < HEADER_SIZE {
+            rs_self.expand_to_fit(rb_self, HEADER_SIZE)?;
+        }
+
+        rs_self.inner_mut(|inner| inner.save_used(used_uint))?;
+
+        Ok(used)
     }
 
     /// Fetch the value associated with a key from the mmap.
