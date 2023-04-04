@@ -12,6 +12,9 @@ pub mod parser;
 pub mod raw_entry;
 pub mod util;
 
+#[cfg(test)]
+mod testhelper;
+
 type Result<T> = std::result::Result<T, crate::error::MmapError>;
 
 const MAP_SHARED: i64 = libc::MAP_SHARED as i64;
