@@ -5,6 +5,8 @@ use magnus::{Integer, RArray, RClass, RHash, RString, Value};
 use crate::file_entry::FileEntry;
 use crate::map::EntryMap;
 
+mod inner;
+
 /// A Rust struct wrapped in a Ruby object, providing access to a memory-mapped
 /// file used to store, update, and read out Prometheus metrics.
 ///
