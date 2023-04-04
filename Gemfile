@@ -14,6 +14,7 @@ group :test do
   gem 'rack-test'
   gem 'rake'
   gem 'pry'
+  gem 'rb_sys', '~> 0.9'
   gem 'rspec'
   gem 'rubocop', ruby_version?('< 2.0') ? '< 0.42' : nil
   gem 'tins', '< 1.7' if ruby_version?('< 2.0')

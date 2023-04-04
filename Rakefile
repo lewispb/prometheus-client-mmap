@@ -34,3 +34,7 @@ gemspec = Gem::Specification.load(File.expand_path('../prometheus-client-mmap.ge
 
 Gem::PackageTask.new(gemspec)
 Rake::ExtensionTask.new('fast_mmaped_file', gemspec)
+
+if system("rustc --version")
+  Rake::ExtensionTask.new('fast_mmaped_file_rs', gemspec)
+end
