@@ -6,8 +6,12 @@ use std::mem::size_of;
 
 use crate::mmap::MmapedFile;
 
+pub mod error;
 pub mod mmap;
 pub mod parser;
+pub mod util;
+
+type Result<T> = std::result::Result<T, crate::error::MmapError>;
 
 const MAP_SHARED: i64 = libc::MAP_SHARED as i64;
 const HEADER_SIZE: usize = 2 * size_of::<u32>();
