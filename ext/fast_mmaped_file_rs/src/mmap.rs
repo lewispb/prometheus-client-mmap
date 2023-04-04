@@ -5,13 +5,13 @@ use magnus::value::Fixnum;
 use magnus::{eval, scan_args, Error, Integer, RArray, RClass, RHash, RString, Value};
 use std::cell::RefCell;
 use std::fs::File;
-use std::io::{prelude::*, SeekFrom};
 
 use crate::err;
-use inner::InnerMmap;
-
+use crate::error::MmapError;
 use crate::file_entry::FileEntry;
 use crate::map::EntryMap;
+use crate::Result;
+use inner::InnerMmap;
 
 mod inner;
 
@@ -198,5 +198,53 @@ impl MmapedFile {
         _value: f64,
     ) -> magnus::error::Result<f64> {
         unimplemented!();
+    }
+
+    /// Takes a closure with immutable access to InnerMmap. Will fail if the inner
+    /// object has a mutable borrow or has been dropped.
+    fn inner<F, T>(&self, func: F) -> Result<T>
+    where
+        F: FnOnce(&InnerMmap) -> Result<T>,
+    {
+        let inner_opt = self
+            .0
+            .try_borrow()
+            .map_err(|_| MmapError::ConcurrentAccess)?;
+
+        let inner = inner_opt.as_ref().ok_or(MmapError::UnmappedFile)?;
+
+        func(inner)
+    }
+
+    /// Takes a closure with mutable access to InnerMmap. Will fail if the inner
+    /// object has an existing mutable borrow, has been dropped, or it is
+    /// frozen.
+    fn inner_mut<F, T>(&self, func: F) -> Result<T>
+    where
+        F: FnOnce(&mut InnerMmap) -> Result<T>,
+    {
+        let mut inner_opt = self
+            .0
+            .try_borrow_mut()
+            .map_err(|_| MmapError::ConcurrentAccess)?;
+
+        let inner = inner_opt.as_mut().ok_or(MmapError::UnmappedFile)?;
+
+        func(inner)
+    }
+
+    /// Take ownership of the `InnerMmap` from the `RefCell`.
+    fn take_inner(&self) -> Result<InnerMmap> {
+        // This will panic if a mutable borrow is already held.
+        match self.0.take() {
+            Some(i) => Ok(i),
+            _ => Err(MmapError::UnmappedFile),
+        }
+    }
+
+    /// Move `new_inner` into the `RefCell`.
+    fn insert_inner(&self, new_inner: InnerMmap) {
+        let new_refc = RefCell::new(Some(new_inner));
+        self.0.swap(&new_refc)
     }
 }
