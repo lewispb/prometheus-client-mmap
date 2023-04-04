@@ -9,6 +9,7 @@ use crate::mmap::MmapedFile;
 pub mod error;
 pub mod mmap;
 pub mod parser;
+pub mod raw_entry;
 pub mod util;
 
 type Result<T> = std::result::Result<T, crate::error::MmapError>;
