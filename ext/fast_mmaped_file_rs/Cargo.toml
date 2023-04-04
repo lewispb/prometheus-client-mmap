@@ -17,6 +17,7 @@ thiserror = "1.0"
 bstr = "1.4"
 # We need the `embed` feature to run tests, but this triggers failures when building as a Gem.
 magnus = { git = "https://github.com/matsadler/magnus", branch = "main", features = ["rb-sys","embed"] }
+tempfile = "3.5"
 
 [lib]
 # Integration tests won't work if crate is only `cdylib`.
