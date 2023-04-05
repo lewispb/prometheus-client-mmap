@@ -1,3 +1,4 @@
+use smallvec::SmallVec;
 use std::str;
 
 /// String slices pointing to the fields of a borrowed `Entry`'s JSON data.
@@ -5,8 +6,8 @@ use std::str;
 pub struct MetricText<'a> {
     pub family_name: &'a str,
     pub metric_name: &'a str,
-    pub labels: Vec<&'a str>,
-    pub values: Vec<&'a str>,
+    pub labels: SmallVec<[&'a str; 4]>,
+    pub values: SmallVec<[&'a str; 4]>,
 }
 
 #[derive(PartialEq, Debug)]
@@ -18,8 +19,8 @@ struct MetricNames<'a> {
 
 #[derive(PartialEq, Debug)]
 struct MetricLabelVals<'a> {
-    labels: Vec<&'a str>,
-    values: Vec<&'a str>,
+    labels: SmallVec<[&'a str; 4]>,
+    values: SmallVec<[&'a str; 4]>,
 }
 
 /// Parse Prometheus metric data stored in the following format:
@@ -114,7 +115,7 @@ fn parse_label_values(json: &str) -> Option<MetricLabelVals> {
     let labels_end = json.find(']')?;
     let label_range = json.get(1..labels_end)?;
 
-    let mut labels = Vec::new();
+    let mut labels = SmallVec::new();
 
     // Split on commas into:
     // "label_a","label_b"
@@ -149,7 +150,7 @@ fn parse_label_values(json: &str) -> Option<MetricLabelVals> {
     // Now: "value_a", "value_b"
     values_range = values_range.get(..values_end)?;
 
-    let mut values = Vec::new();
+    let mut values = SmallVec::new();
 
     // Split on commas into:
     // "value_a","value_b"
@@ -172,6 +173,8 @@ fn parse_label_values(json: &str) -> Option<MetricLabelVals> {
 
 #[cfg(test)]
 mod test {
+    use smallvec::smallvec;
+
     use super::*;
 
     struct TestCase {
@@ -189,8 +192,8 @@ mod test {
                 expected: Some(MetricText {
                     family_name: "metric",
                     metric_name: "name",
-                    labels: vec!["label_a", "label_b"],
-                    values: vec!["value_a", "value_b"],
+                    labels: smallvec!["label_a", "label_b"],
+                    values: smallvec!["value_a", "value_b"],
                 }),
             },
             TestCase {
@@ -200,8 +203,8 @@ mod test {
                 expected: Some(MetricText {
                     family_name: "metric",
                     metric_name: "name",
-                    labels: vec!["label_a", "label_b", "label_c", "label_d", "label_e"],
-                    values: vec!["value_a", "value_b", "value_c", "value_d", "value_e"],
+                    labels: smallvec!["label_a", "label_b", "label_c", "label_d", "label_e"],
+                    values: smallvec!["value_a", "value_b", "value_c", "value_d", "value_e"],
                 }),
             },
             TestCase {
@@ -210,8 +213,8 @@ mod test {
                 expected: Some(MetricText {
                     family_name: "metric",
                     metric_name: "name",
-                    labels: vec!["label_a", "label_b"],
-                    values: vec!["value_a", "403"],
+                    labels: smallvec!["label_a", "label_b"],
+                    values: smallvec!["value_a", "403"],
                 }),
             },
             TestCase {
@@ -220,8 +223,8 @@ mod test {
                 expected: Some(MetricText {
                     family_name: "metric",
                     metric_name: "name",
-                    labels: vec!["label_a", "label_b"],
-                    values: vec!["null", "value_b"],
+                    labels: smallvec!["label_a", "label_b"],
+                    values: smallvec!["null", "value_b"],
                 }),
             },
             TestCase {
@@ -230,8 +233,8 @@ mod test {
                 expected: Some(MetricText {
                     family_name: "metric",
                     metric_name: "name",
-                    labels: vec![],
-                    values: vec![],
+                    labels: smallvec![],
+                    values: smallvec![],
                 }),
             },
         ];

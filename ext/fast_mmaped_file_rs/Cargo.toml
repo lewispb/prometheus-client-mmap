@@ -12,6 +12,7 @@ magnus = { git = "https://github.com/matsadler/magnus", branch = "main", feature
 memmap2 = "0.5"
 nix = { version = "0.26", features = ["mman"] } # mman used for MsFlags
 rb-sys = "0.9"
+smallvec = "1.10"
 thiserror = "1.0"
 
 [dev-dependencies]
