@@ -1,4 +1,5 @@
 require 'prometheus/client/mmaped_dict'
+require 'prometheus/client/page_size'
 require 'tempfile'
 
 describe Prometheus::Client::MmapedValue, :temp_metrics_dir do
@@ -62,6 +63,7 @@ describe Prometheus::Client::MmapedValue, :temp_metrics_dir do
 
       describe 'PID changed' do
         let(:new_pid) { pid - 1 }
+        let(:page_size) { Prometheus::Client::PageSize.page_size }
 
         before do
           counter.increment
@@ -123,8 +125,8 @@ describe Prometheus::Client::MmapedValue, :temp_metrics_dir do
           expect(counter.get).not_to eq(@old_value)
         end
 
-        it 'updates strings properly upon memory expansion' do
-          described_class.new(:gauge, :gauge, 'gauge2', { label_1: 'x' * 1024 * 8 }, :all)
+        it 'updates strings properly upon memory expansion', :page_size do
+          described_class.new(:gauge, :gauge, 'gauge2', { label_1: 'x' * page_size * 2 }, :all)
 
           # This previously failed on Linux but not on macOS since mmap() may re-allocate the same region.
           ObjectSpace.each_object(String, &:valid_encoding?)

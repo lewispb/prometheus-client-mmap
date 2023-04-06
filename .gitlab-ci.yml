@@ -83,7 +83,7 @@ rspec Address-Sanitizer:
   image: debian:bullseye-slim
   before_script:
     - apt-get update
-    - apt-get install -y libasan5 ruby ruby-dev gem build-essential
+    - apt-get install -y git libasan5 ruby ruby-dev gem build-essential
   allow_failure: true
   script:
     - gem install bundler rake
@@ -97,7 +97,7 @@ parsing Address-Sanitizer:
   image: debian:bullseye-slim
   before_script:
     - apt-get update
-    - apt-get install -y libasan5 ruby ruby-dev gem build-essential
+    - apt-get install -y git libasan5 ruby ruby-dev gem build-essential
   allow_failure: true
   script:
     - gem install bundler rake
