@@ -5,12 +5,12 @@ use magnus::typed_data::Obj;
 use magnus::value::Fixnum;
 use magnus::{block::Proc, eval, scan_args, Error, Integer, RArray, RClass, RHash, RString, Value};
 use rb_sys::rb_str_new_static;
-use std::cell::RefCell;
 use std::fs::File;
 use std::io::{prelude::*, SeekFrom};
 use std::mem;
 use std::path::Path;
 use std::ptr::NonNull;
+use std::sync::RwLock;
 
 use crate::err;
 use crate::error::MmapError;
@@ -57,18 +57,18 @@ mod inner;
 //
 // The API imposed by `magnus` requires all methods to use shared borrows.
 // This means we can't store any mutable state in the top-level struct,
-// and must store the interior data behind a `RefCell`, which adds run-time
+// and must store the interior data behind a `RwLock`, which adds run-time
 // checks that mutable operations have no concurrent read or writes.
 //
 // We are further limited by the need to support subclassing in Ruby, which
 // requires us to define an allocation function for the class, the
 // `magnus::class::define_alloc_func()` function. This needs a support the
 // `Default` trait, so a `File` cannot directly help by the object being
-// constructed. Having the `RefCell` hold an `Option` of the interior object
+// constructed. Having the `RwLock` hold an `Option` of the interior object
 // resolves this.
 #[derive(Debug, Default)]
 #[magnus::wrap(class = "FastMmapedFileRs", free_immediately, size)]
-pub struct MmapedFile(RefCell<Option<InnerMmap>>);
+pub struct MmapedFile(RwLock<Option<InnerMmap>>);
 
 impl MmapedFile {
     /// call-seq:
@@ -85,8 +85,8 @@ impl MmapedFile {
         let args = scan_args::scan_args::<(RString,), (), (), (), (), ()>(args)?;
         let path = args.required.0;
 
-        let refc = MmapedFile(RefCell::new(None));
-        let obj = Obj::wrap_as(refc, klass);
+        let lock = MmapedFile(RwLock::new(None));
+        let obj = Obj::wrap_as(lock, klass);
 
         let _: Value = obj.funcall("initialize", (path,))?;
 
@@ -103,7 +103,7 @@ impl MmapedFile {
             .map_err(|_| err!(arg_error(), "Can't open {}", fname))?;
 
         let inner = InnerMmap::new(fname.into(), file)?;
-        rb_self.insert_inner(inner);
+        rb_self.insert_inner(inner)?;
 
         let weak_klass = RClass::from_value(eval("ObjectSpace::WeakMap")?)
             .ok_or_else(|| err!(no_method_error(), "unable to create WeakMap"))?;
@@ -434,7 +434,7 @@ impl MmapedFile {
             // Re-mmap the expanded file.
             let new_inner = InnerMmap::reestablish(path, file, target_cap)?;
 
-            self.insert_inner(new_inner);
+            self.insert_inner(new_inner)?;
 
             return self.update_weak_map(rb_self);
         }
@@ -492,10 +492,7 @@ impl MmapedFile {
     where
         F: FnOnce(&InnerMmap) -> Result<T>,
     {
-        let inner_opt = self
-            .0
-            .try_borrow()
-            .map_err(|_| MmapError::ConcurrentAccess)?;
+        let inner_opt = self.0.try_read().map_err(|_| MmapError::ConcurrentAccess)?;
 
         let inner = inner_opt.as_ref().ok_or(MmapError::UnmappedFile)?;
 
@@ -503,15 +500,14 @@ impl MmapedFile {
     }
 
     /// Takes a closure with mutable access to InnerMmap. Will fail if the inner
-    /// object has an existing mutable borrow, has been dropped, or it is
-    /// frozen.
+    /// object has an existing mutable borrow, or has been dropped.
     fn inner_mut<F, T>(&self, func: F) -> Result<T>
     where
         F: FnOnce(&mut InnerMmap) -> Result<T>,
     {
         let mut inner_opt = self
             .0
-            .try_borrow_mut()
+            .try_write()
             .map_err(|_| MmapError::ConcurrentAccess)?;
 
         let inner = inner_opt.as_mut().ok_or(MmapError::UnmappedFile)?;
@@ -519,19 +515,30 @@ impl MmapedFile {
         func(inner)
     }
 
-    /// Take ownership of the `InnerMmap` from the `RefCell`.
+    /// Take ownership of the `InnerMmap` from the `RwLock`.
+    /// Will fail if a mutable borrow is already held or the inner
+    /// object has been dropped.
     fn take_inner(&self) -> Result<InnerMmap> {
-        // This will panic if a mutable borrow is already held.
-        match self.0.take() {
+        let mut inner_opt = self
+            .0
+            .try_write()
+            .map_err(|_| MmapError::ConcurrentAccess)?;
+        match (*inner_opt).take() {
             Some(i) => Ok(i),
-            _ => Err(MmapError::UnmappedFile),
+            None => Err(MmapError::UnmappedFile),
         }
     }
 
-    /// Move `new_inner` into the `RefCell`.
-    fn insert_inner(&self, new_inner: InnerMmap) {
-        let new_refc = RefCell::new(Some(new_inner));
-        self.0.swap(&new_refc)
+    /// Move `new_inner` into the `RwLock`.
+    /// Will return an error if a mutable borrow is already held.
+    fn insert_inner(&self, new_inner: InnerMmap) -> Result<()> {
+        let mut inner_opt = self
+            .0
+            .try_write()
+            .map_err(|_| MmapError::ConcurrentAccess)?;
+        (*inner_opt).replace(new_inner);
+
+        Ok(())
     }
 
     /// Convert `magnus::RString` into the raw binding used by `rb_sys::RString`.
