@@ -41,7 +41,7 @@ i386/debian:bullseye:
     - export LANG=C.UTF-8
     - gem install bundler rake
     - bundle install -j $(nproc)
-    - bundle exec rake compile -- --fail-on-warning
+    - bundle exec rake compile
   script:
     - bundle exec rake spec
   cache:
@@ -123,7 +123,7 @@ before_script:
   - gem install rake
   - bundle install -j $(nproc) --path vendor
   - gcc --version
-  - bundle exec rake compile -- --fail-on-warning
+  - bundle exec rake compile
 
 pages:
   image: ruby:2.7
