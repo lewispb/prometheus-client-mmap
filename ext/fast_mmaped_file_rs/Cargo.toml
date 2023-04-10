@@ -10,7 +10,8 @@ ahash = "0.8"
 libc = "0.2"
 magnus = { git = "https://github.com/matsadler/magnus", branch = "main", features = ["rb-sys"] }
 memmap2 = "0.5"
-nix = { version = "0.26", features = ["mman"] } # mman used for MsFlags
+# v0.26 cannot be built on CentOS 7 https://github.com/nix-rust/nix/issues/1972
+nix = { version = "0.25", features = ["mman"] } # mman used for MsFlags
 rb-sys = "0.9"
 smallvec = "1.10"
 thiserror = "1.0"
