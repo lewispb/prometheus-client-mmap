@@ -3,7 +3,8 @@ Gemfile.lock
 pkg/
 prometheus-client-mmap*.gem
 tmp/
-lib/fast_mmaped_file.bundle
-lib/fast_mmaped_file.so
+lib/*.bundle
+lib/*.so
 ext/fast_mmaped_file/jsmn.c
 ext/fast_mmaped_file/hashmap.c
+ext/fast_mmaped_file_rs/target

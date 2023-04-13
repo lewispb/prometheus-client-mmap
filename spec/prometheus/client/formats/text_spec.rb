@@ -128,7 +128,7 @@ describe Prometheus::Client::Formats::Text do
       end
 
       it '.marshal_multiprocess' do
-        expect(described_class.marshal_multiprocess(temp_metrics_dir)).to eq <<-'TEXT'.gsub(/^\s+/, '')
+        expect(described_class.marshal_multiprocess(temp_metrics_dir, use_rust: true)).to eq <<-'TEXT'.gsub(/^\s+/, '')
           # HELP counter Multiprocess metric
           # TYPE counter counter
           counter{a="1",b="1"} 1
@@ -179,7 +179,7 @@ describe Prometheus::Client::Formats::Text do
       end
 
       it '.marshal_multiprocess' do
-        expect(described_class.marshal_multiprocess(temp_metrics_dir)).to eq <<-'TEXT'.gsub(/^\s+/, '')
+        expect(described_class.marshal_multiprocess(temp_metrics_dir, use_rust: true)).to eq <<-'TEXT'.gsub(/^\s+/, '')
           # HELP counter Multiprocess metric
           # TYPE counter counter
           counter{a="1",b="1"} 1
@@ -237,7 +237,7 @@ describe Prometheus::Client::Formats::Text do
       end
 
       xit '.marshall_multiprocess' do
-        expect(described_class.marshal_multiprocess(temp_metrics_dir)).to eq <<-'TEXT'.gsub(/^\s+/, '')
+        expect(described_class.marshal_multiprocess(temp_metrics_dir, use_rust: true)).to eq <<-'TEXT'.gsub(/^\s+/, '')
 TODO...
         TEXT
       end
