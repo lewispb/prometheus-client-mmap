@@ -1,3 +1,8 @@
+## v0.20.0
+
+- Use system page size !84
+- Implement 'to_metrics' in Rust !85
+
 ## v0.19.1
 
 - No changes; v0.19.0 gem pulled in some unnecessary files.
