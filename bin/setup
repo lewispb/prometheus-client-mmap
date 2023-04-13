@@ -5,3 +5,30 @@ set -vx
 
 bundle install
 bundle exec rake compile
+
+if cargo nextest --version > /dev/null 2>&1; then exit; fi
+
+# Check if rust is managed by 'asdf'
+if command -v cargo | grep '.asdf/shims'; then
+	# This will fail if no rust version has been specified in asdf
+	asdf_rust_path="$(asdf where rust)"
+fi
+
+# A default 'rustup.rs' install uses ~/.cargo/bin, 'rtx' uses $CARGO_HOME
+if [ -d "$asdf_rust_path" ] || [ -d "$CARGO_HOME" ] || [ -d "${HOME}/.cargo/bin" ]; then
+    if [ "$(uname -s)" = 'Darwin' ]; then
+        host_os='mac'
+    elif [ "$(uname -s)" = 'Linux' ] && [ "$(uname -m)" = 'x86_64' ]; then
+        host_os='linux'
+    else
+        echo "Auto-install for 'cargo nextest' only available on MacOS and x86_64 Linux. Download manually from https://nexte.st/"
+        exit
+    fi
+
+    echo "Installing 'cargo nextest'..."
+	if [ -d "$asdf_rust_path" ]; then
+		curl -LsSf "https://get.nexte.st/latest/${host_os}" | tar zxf - -C "${asdf_rust_path}/bin"
+	else
+		curl -LsSf "https://get.nexte.st/latest/${host_os}" | tar zxf - -C "${CARGO_HOME:-~/.cargo}/bin"
+	fi
+fi
