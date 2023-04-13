@@ -34,6 +34,20 @@ http_requests = prometheus.counter(:http_requests, 'A counter of HTTP requests m
 http_requests.increment
 ```
 
+## Rust extension (experimental)
+
+In an effort to improve maintainability, there is now an optional Rust
+implementation that reads the metric files and outputs the multiprocess
+metrics to text. If `rustc` is available, then the Rust extension will
+be built automatically. The `use_rust` keyword argument can be used:
+
+```ruby
+puts Prometheus::Client::Formats::Text.marshal_multiprocess(use_rust: true)
+```
+
+Note that this parameter will likely be deprecated and removed once the Rust
+extension becomes the default mode.
+
 ### Rack middleware
 
 There are two [Rack][2] middlewares available, one to expose a metrics HTTP
