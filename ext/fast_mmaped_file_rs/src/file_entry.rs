@@ -1,4 +1,5 @@
 use magnus::{StaticSymbol, Symbol};
+use std::fmt::Write;
 
 use crate::error::{MmapError, RubyError};
 use crate::file_info::FileInfo;
@@ -121,7 +122,8 @@ impl FileEntry {
 
             entry.append_entry(metrics_data, &mut out)?;
 
-            out.push_str(&format!(" {}\n", entry.meta.value));
+            writeln!(&mut out, " {}", entry.meta.value)
+                .map_err(|e| MmapError::Other(format!("Failed to append to output: {e}")))?;
 
             processed_count += 1;
         }
