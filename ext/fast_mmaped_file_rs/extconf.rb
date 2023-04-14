@@ -1,7 +1,7 @@
 require "mkmf"
 require "rb_sys/mkmf"
 
-create_rust_makefile("prometheus-client-mmap/fast_mmaped_file_rs") do |r|
+create_rust_makefile("fast_mmaped_file_rs") do |r|
   if enable_config('fail-on-warning')
     r.extra_rustflags = ["-Dwarnings"]
   end
