@@ -1,3 +1,7 @@
+## v0.20.1
+
+- Install Rust extension to 'lib' !90
+
 ## v0.20.0
 
 - Use system page size !84
