@@ -1,9 +1,11 @@
-use ahash::AHashMap;
+use hashbrown::hash_map::RawEntryMut;
+use hashbrown::HashMap;
 use magnus::{exception::*, Error, RArray};
+use std::hash::{BuildHasher, Hash, Hasher};
 use std::mem::size_of;
 
 use crate::error::MmapError;
-use crate::file_entry::{EntryData, EntryMetadata, FileEntry};
+use crate::file_entry::{BorrowedData, EntryData, EntryMetadata, FileEntry};
 use crate::file_info::FileInfo;
 use crate::raw_entry::RawEntry;
 use crate::util::read_u32;
@@ -17,12 +19,12 @@ use crate::{err, HEADER_SIZE};
 /// allows us to have multiple entries on the map for multiple pids using the
 /// same string.
 #[derive(Default, Debug)]
-pub struct EntryMap(AHashMap<EntryData, EntryMetadata>);
+pub struct EntryMap(HashMap<EntryData, EntryMetadata>);
 
 impl EntryMap {
     /// Construct a new EntryMap.
     pub fn new() -> Self {
-        Self(AHashMap::new())
+        Self(HashMap::new())
     }
 
     /// Given a list of files, read each one into memory and parse the metrics it contains.
@@ -95,12 +97,28 @@ impl EntryMap {
     /// Check if the `EntryMap` already contains the JSON string.
     /// If yes, update the associated value, if not insert the
     /// entry into the map.
-    pub fn merge_or_store(&mut self, data: EntryData, meta: EntryMetadata) {
-        if let Some(existing) = self.0.get_mut(&data) {
-            existing.merge(&meta);
-        } else {
-            self.0.insert(data, meta);
+    pub fn merge_or_store(&mut self, data: BorrowedData, meta: EntryMetadata) -> Result<()> {
+        // Manually hash the `BorrowedData` and perform an equality check on the
+        // key. This allows us to perform the comparison without allocating a
+        // new `EntryData` that may not be needed.
+        let mut state = self.0.hasher().build_hasher();
+        data.hash(&mut state);
+        let hash = state.finish();
+
+        match self.0.raw_entry_mut().from_hash(hash, |k| k == &data) {
+            RawEntryMut::Vacant(entry) => {
+                // Allocate a new `EntryData` as the JSON/pid combination is
+                // not present in the map.
+                let owned = EntryData::try_from(data)?;
+                entry.insert(owned, meta);
+            }
+            RawEntryMut::Occupied(mut entry) => {
+                let existing = entry.get_mut();
+                existing.merge(&meta);
+            }
         }
+
+        Ok(())
     }
 
     /// Parse metrics data from a `.db` file and store in the `EntryMap`.
@@ -135,9 +153,9 @@ impl EntryMap {
             }
 
             let meta = EntryMetadata::new(&raw_entry, &file_info)?;
-            let data = EntryData::new(&raw_entry, &file_info, meta.is_pid_significant())?;
+            let data = BorrowedData::new(&raw_entry, &file_info, meta.is_pid_significant())?;
 
-            self.merge_or_store(data, meta);
+            self.merge_or_store(data, meta)?;
 
             pos += raw_entry.total_len();
         }
@@ -154,6 +172,16 @@ mod test {
     use super::*;
     use crate::file_entry::FileEntry;
     use crate::testhelper::{self, TestFile};
+
+    impl EntryData {
+        /// A helper function for tests to convert owned data to references.
+        fn as_borrowed(&self) -> BorrowedData {
+            BorrowedData {
+                json: &self.json,
+                pid: self.pid.as_deref(),
+            }
+        }
+    }
 
     #[test]
     fn test_into_sorted() {
@@ -311,7 +339,9 @@ mod test {
         map.0
             .insert(starting_entry.data.clone(), starting_entry.meta.clone());
 
-        map.merge_or_store(matching_entry.data, matching_entry.meta);
+        let matching_borrowed = matching_entry.data.as_borrowed();
+        map.merge_or_store(matching_borrowed, matching_entry.meta)
+            .unwrap();
 
         assert_eq!(
             5.0,
@@ -320,10 +350,12 @@ mod test {
         );
         assert_eq!(1, map.0.len(), "no entry added");
 
+        let same_key_different_worker_borrowed = same_key_different_worker.data.as_borrowed();
         map.merge_or_store(
-            same_key_different_worker.data,
+            same_key_different_worker_borrowed,
             same_key_different_worker.meta,
-        );
+        )
+        .unwrap();
 
         assert_eq!(
             5.0,
@@ -333,7 +365,9 @@ mod test {
 
         assert_eq!(2, map.0.len(), "additional entry added");
 
-        map.merge_or_store(unmatched_entry.data, unmatched_entry.meta);
+        let unmatched_entry_borrowed = unmatched_entry.data.as_borrowed();
+        map.merge_or_store(unmatched_entry_borrowed, unmatched_entry.meta)
+            .unwrap();
 
         assert_eq!(
             5.0,
