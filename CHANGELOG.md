@@ -1,3 +1,8 @@
+## v0.20.2
+
+- Allocate EntryMap keys only when needed !92
+- Don't auto-install Rust toolchain on 'gem install' !93
+
 ## v0.20.1
 
 - Install Rust extension to 'lib' !90
