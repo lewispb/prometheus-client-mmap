@@ -1,3 +1,7 @@
+## v0.20.3
+
+- Check for 'rustc' in 'extconf.rb' !95
+
 ## v0.20.2
 
 - Allocate EntryMap keys only when needed !92
