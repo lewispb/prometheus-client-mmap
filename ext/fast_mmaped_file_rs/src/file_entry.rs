@@ -1,5 +1,6 @@
 use magnus::{StaticSymbol, Symbol};
 use std::fmt::Write;
+use std::str;
 
 use crate::error::{MmapError, RubyError};
 use crate::file_info::FileInfo;
@@ -23,27 +24,55 @@ pub struct EntryData {
     pub pid: Option<String>,
 }
 
-impl EntryData {
-    pub fn new(raw_entry: &RawEntry, file_info: &FileInfo, pid_significant: bool) -> Result<Self> {
-        let mut buf = Vec::new();
+impl<'a> PartialEq<BorrowedData<'a>> for EntryData {
+    fn eq(&self, other: &BorrowedData) -> bool {
+        self.pid.as_deref() == other.pid && self.json == other.json
+    }
+}
 
-        if buf.try_reserve_exact(raw_entry.encoded_len()).is_err() {
-            return Err(MmapError::OutOfMemory(raw_entry.encoded_len()));
+impl<'a> TryFrom<BorrowedData<'a>> for EntryData {
+    type Error = MmapError;
+
+    fn try_from(borrowed: BorrowedData) -> Result<Self> {
+        let mut json = String::new();
+        if json.try_reserve_exact(borrowed.json.len()).is_err() {
+            return Err(MmapError::OutOfMemory(borrowed.json.len()));
         }
+        json.push_str(borrowed.json);
 
-        buf.resize(raw_entry.encoded_len(), 0);
-        buf.copy_from_slice(raw_entry.json());
+        Ok(Self {
+            json,
+            // Don't bother checking for allocation failure, typically ~10 bytes
+            pid: borrowed.pid.map(|p| p.to_string()),
+        })
+    }
+}
 
-        let json = String::from_utf8(buf)
+/// A borrowed copy of the JSON string and pid for a `FileEntry`. We use this
+/// to check if a given string/pid combination is present in the `EntryMap`,
+/// copying them to owned values only when needed.
+#[derive(Hash, PartialEq, Eq, PartialOrd, Ord, Clone, Debug)]
+pub struct BorrowedData<'a> {
+    pub json: &'a str,
+    pub pid: Option<&'a str>,
+}
+
+impl<'a> BorrowedData<'a> {
+    pub fn new(
+        raw_entry: &'a RawEntry,
+        file_info: &'a FileInfo,
+        pid_significant: bool,
+    ) -> Result<Self> {
+        let json = str::from_utf8(raw_entry.json())
             .map_err(|e| MmapError::Encoding(format!("invalid UTF-8 in entry JSON: {e}")))?;
 
         let pid = if pid_significant {
-            Some(file_info.pid.clone())
+            Some(file_info.pid.as_str())
         } else {
             None
         };
 
-        Ok(EntryData { json, pid })
+        Ok(Self { json, pid })
     }
 }
 
@@ -421,7 +450,9 @@ mod test {
                 .zip(file_infos)
                 .map(|(entry, info)| {
                     let meta = EntryMetadata::new(&entry, &info).unwrap();
-                    let data = EntryData::new(&entry, &info, meta.is_pid_significant()).unwrap();
+                    let borrowed =
+                        BorrowedData::new(&entry, &info, meta.is_pid_significant()).unwrap();
+                    let data = EntryData::try_from(borrowed).unwrap();
                     FileEntry { data, meta }
                 })
                 .collect();
@@ -528,7 +559,9 @@ mod test {
                 .map(|s| RawEntry::from_slice(s).unwrap())
                 .map(|entry| {
                     let meta = EntryMetadata::new(&entry, &info).unwrap();
-                    let data = EntryData::new(&entry, &info, meta.is_pid_significant()).unwrap();
+                    let borrowed =
+                        BorrowedData::new(&entry, &info, meta.is_pid_significant()).unwrap();
+                    let data = EntryData::try_from(borrowed).unwrap();
                     FileEntry { data, meta }
                 })
                 .collect();
