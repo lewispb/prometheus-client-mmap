@@ -244,6 +244,19 @@ After checking out the repo, run `bin/setup` to install dependencies. Then, run 
 
 To install this gem onto your local machine, run `bundle exec rake install`.
 
+### Releasing a new version
+
+To release a new version:
+
+1. Update `lib/prometheus/client/version.rb` with the version number.
+1. Update `CHANGELOG.md` with the changes in the release.
+1. Create a merge request and merge it to `master`.
+1. Push a new tag to the repository.
+
+The new version with precompiled, native gems will automatically be
+published to [RubyGems](https://rubygems.org/gems/prometheus-client-mmap) when the
+pipeline for the tag completes.
+
 [1]: https://github.com/prometheus/prometheus
 [2]: http://rack.github.io/
 [3]: https://gitlab.com/gitlab-org/prometheus-client-mmap/badges/master/pipeline.svg
