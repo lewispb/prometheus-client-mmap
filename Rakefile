@@ -3,6 +3,16 @@ require 'rspec/core/rake_task'
 require 'rubocop/rake_task'
 require 'rake/extensiontask'
 require 'gem_publisher'
+require 'rb_sys'
+
+cross_rubies = %w[3.2.0 3.1.0 3.0.0 2.7.0]
+cross_platforms = %w[
+  aarch64-linux
+  arm64-darwin
+  x86_64-darwin
+  x86_64-linux
+  x86_64-linux-musl
+]
 
 desc 'Default: run specs'
 task default: [:spec]
@@ -33,5 +43,36 @@ end
 gemspec = Gem::Specification.load(File.expand_path('../prometheus-client-mmap.gemspec', __FILE__))
 
 Gem::PackageTask.new(gemspec)
-Rake::ExtensionTask.new('fast_mmaped_file', gemspec)
-Rake::ExtensionTask.new('fast_mmaped_file_rs', gemspec)
+
+Rake::ExtensionTask.new('fast_mmaped_file', gemspec) do |ext|
+  ext.cross_compile = true
+  ext.cross_platform = cross_platforms
+end
+
+Rake::ExtensionTask.new('fast_mmaped_file_rs', gemspec) do |ext|
+  ext.source_pattern = "*.{rs,toml}"
+  ext.cross_compile = true
+  ext.cross_platform = cross_platforms
+end
+
+namespace "gem" do
+  task "prepare" do
+    sh "bundle"
+  end
+
+  cross_platforms.each do |plat|
+    desc "Build the native gem for #{plat}"
+    task plat => "prepare" do
+      require "rake_compiler_dock"
+
+      ENV["RCD_IMAGE"] = "rbsys/#{plat}:#{RbSys::VERSION}"
+
+      RakeCompilerDock.sh <<~SH, platform: plat
+        bundle && \
+        RUBY_CC_VERSION="#{cross_rubies.join(":")}" \
+        rake native:#{plat} pkg/#{gemspec.full_name}-#{plat}.gem
+      SH
+    end
+  end
+end
+
