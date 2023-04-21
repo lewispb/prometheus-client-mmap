@@ -1,3 +1,11 @@
+## v0.21.0
+
+- Remove 'rustc' check from 'Rakefile'  !97
+- Add support for precompiled gems !99
+- Refactor 'bin/setup' to remove uninitialized vars !100
+- ci: create precompiled gems and push to Rubygems automatically !101
+- Require RubyGems >= v3.3.22 !101
+
 ## v0.20.3
 
 - Check for 'rustc' in 'extconf.rb' !95
