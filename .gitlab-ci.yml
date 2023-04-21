@@ -11,9 +11,13 @@ stages:
 
 .install-ruby: &install-ruby
   - ruby -v
-  - gem install bundler -v 1.17.3
+  - gem update --system
+  - bundle --version
   - bundle config --local path vendor
   - bundle install -j $(nproc)
+
+.install-ruby-and-compile: &install-ruby-and-compile
+  - *install-ruby
   - bundle exec rake compile
 
 cache:
@@ -24,7 +28,7 @@ before_script:
   - apt-get update
   - apt-get install -y curl ruby ruby-dev build-essential llvm-dev libclang-dev clang
   - *install-rust
-  - *install-ruby
+  - *install-ruby-and-compile
 
 .test-job: &test-job
   image: ruby:${RUBY_VERSION}
@@ -45,7 +49,7 @@ ruby:
     - apt-get update
     - apt-get install -y llvm-dev libclang-dev clang
     - *install-rust
-    - *install-ruby
+    - *install-ruby-and-compile
     - curl -LsSf https://get.nexte.st/0.9/linux | tar zxf - -C ${CARGO_HOME:-~/.cargo}/bin
   parallel:
     matrix:
@@ -55,7 +59,7 @@ builder:centos_7:
   <<: *test-job
   before_script:
     - source /opt/rh/llvm-toolset-7/enable
-    - *install-ruby
+    - *install-ruby-and-compile
   script:
     - bundle exec rake spec
   image: registry.gitlab.com/gitlab-org/gitlab-omnibus-builder/centos_7:${BUILDER_IMAGE_REVISION}
@@ -67,7 +71,7 @@ builder:centos_7:
 builder:centos_8:
   <<: *test-job
   before_script:
-    - *install-ruby
+    - *install-ruby-and-compile
   script:
     - bundle exec rake spec
   image: registry.gitlab.com/gitlab-org/gitlab-omnibus-builder/centos_8:${BUILDER_IMAGE_REVISION}
@@ -82,11 +86,9 @@ i386/debian:bullseye:
     - apt-get update
     - apt-get install -y curl ruby ruby-dev build-essential llvm-dev libclang-dev clang
     - *install-rust
+    - *install-ruby-and-compile
     - curl -LsSf https://get.nexte.st/0.9/linux | tar zxf - -C ${CARGO_HOME:-~/.cargo}/bin
     - export LANG=C.UTF-8
-    - gem install bundler rake
-    - bundle install -j $(nproc)
-    - bundle exec rake compile
   script:
     - bundle exec rake spec
   cache:
@@ -100,9 +102,8 @@ archlinux:ruby:2.5:
   before_script:
     - pacman -Sy --noconfirm git gcc clang make ruby ruby-bundler ruby-rdoc ruby-rake which grep gawk procps-ng
     - *install-rust
+    - *install-ruby-and-compile
     - curl -LsSf https://get.nexte.st/0.9/linux | tar zxf - -C ${CARGO_HOME:-~/.cargo}/bin
-    - bundle install
-    - bundle exec rake compile
   script:
     - bundle exec rake spec
   cache:
@@ -144,10 +145,9 @@ rspec Address-Sanitizer:
     - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --quiet --default-toolchain=nightly-2022-11-03 --profile=minimal
     - source "$HOME/.cargo/env"
     - rustup component add rust-src
+    - *install-ruby
   allow_failure: true
   script:
-    - gem install bundler rake
-    - bundle install
     - RB_SYS_EXTRA_CARGO_ARGS='-Zbuild-std' CARGO_BUILD_TARGET=x86_64-unknown-linux-gnu rake compile -- --enable-address-sanitizer
     - export LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libasan.so.5
     - export ASAN_OPTIONS=atexit=true:verbosity=1
@@ -161,11 +161,9 @@ parsing Address-Sanitizer:
     - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --quiet --default-toolchain=nightly-2022-11-03 --profile=minimal
     - source "$HOME/.cargo/env"
     - rustup component add rust-src
+    - *install-ruby-and-compile
   allow_failure: true
   script:
-    - gem install bundler rake
-    - bundle install
-    - rake compile
     - bundle exec rspec
     - RB_SYS_EXTRA_CARGO_ARGS='-Zbuild-std' CARGO_BUILD_TARGET=x86_64-unknown-linux-gnu rake compile -- --enable-address-sanitizer
     - DB_FILE=$(basename $(find tmp -name '*.db' | head -n 1))
@@ -201,9 +199,7 @@ gems:
     DOCKER_TLS_CERTDIR: ""
   before_script:
     - apk add ruby ruby-dev git make gcc g++
-    - gem install bundler
-    - bundle config --local path vendor
-    - bundle install
+    - *install-ruby
   script:
     - bundle exec rake gem:${TARGET_PLATFORM}
   parallel:
