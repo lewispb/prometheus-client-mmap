@@ -11,7 +11,7 @@ stages:
 
 .install-ruby: &install-ruby
   - ruby -v
-  - gem update --system
+  - gem update --no-document --system
   - bundle --version
   - bundle config --local path vendor
   - bundle install -j $(nproc)
