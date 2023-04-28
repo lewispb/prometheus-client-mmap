@@ -1,3 +1,7 @@
+## v0.22.0
+
+# Re-implement write path in Rust !103
+
 ## v0.21.0
 
 - Remove 'rustc' check from 'Rakefile'  !97
