@@ -11,7 +11,6 @@ cross_platforms = %w[
   arm64-darwin
   x86_64-darwin
   x86_64-linux
-  x86_64-linux-musl
 ]
 
 desc 'Default: run specs'
