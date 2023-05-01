@@ -1,3 +1,7 @@
+## v0.23.0
+
+# Drop musl precompiled gem and relax RubyGems dependency !106
+
 ## v0.22.0
 
 # Re-implement write path in Rust !103
