@@ -204,7 +204,7 @@ gems:
     - bundle exec rake gem:${TARGET_PLATFORM}
   parallel:
     matrix:
-      - TARGET_PLATFORM: ["aarch64-linux", "arm64-darwin", "x86_64-darwin", "x86_64-linux", "x86_64-linux-musl"]
+      - TARGET_PLATFORM: ["aarch64-linux", "arm64-darwin", "x86_64-darwin", "x86_64-linux"]
   artifacts:
     paths:
       - pkg/*.gem
