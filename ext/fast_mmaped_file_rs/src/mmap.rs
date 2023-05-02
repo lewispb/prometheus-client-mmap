@@ -4,6 +4,7 @@ use magnus::rb_sys::{AsRawValue, FromRawValue};
 use magnus::typed_data::Obj;
 use magnus::value::Fixnum;
 use magnus::{block::Proc, eval, scan_args, Error, Integer, RArray, RClass, RHash, RString, Value};
+use nix::libc::c_long;
 use rb_sys::rb_str_new_static;
 use std::fs::File;
 use std::io::{prelude::*, SeekFrom};
@@ -363,7 +364,7 @@ impl MmapedFile {
         let (new_ptr, new_len) = (*rb_self).inner(|inner| {
             // Pointers are not `Send`, convert it to usize to allow capture in closure.
             let new_ptr = inner.as_ptr() as usize;
-            let new_len = util::cast_chk::<_, i64>(inner.len(), "mmap len")?;
+            let new_len = util::cast_chk::<_, c_long>(inner.len(), "mmap len")?;
 
             Ok((new_ptr, new_len))
         })?;
