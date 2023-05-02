@@ -336,7 +336,7 @@ impl MmapedFile {
 
             // SAFETY: This is safe so long as the data provided to Ruby meets its
             // requirements. When unmapping the file this will no longer be the
-            // case, see the comment on `munmap` how we handle this.
+            // case, see the comment on `munmap` for how we handle this.
             Ok(unsafe { rb_str_new_static(ptr as _, len as _) })
         })?;
 
@@ -355,8 +355,8 @@ impl MmapedFile {
     }
 
     /// If we reallocate, any live Ruby strings provided by the `str()` method
-    /// will be will be invalidated. We need to iterate over them using and
-    /// update their heap pointers to the newly allocated memory region.
+    /// will be invalidated. We need to iterate over them using and update their
+    /// heap pointers to the newly allocated memory region.
     fn update_weak_map(&self, rb_self: Obj<Self>) -> magnus::error::Result<()> {
         let tracker: Value = rb_self.ivar_get("@weak_obj_tracker")?;
 
@@ -406,8 +406,7 @@ impl MmapedFile {
 
         // We need the mmapped region to contain at least one byte beyond the
         // written data to create a NUL- terminated C string. Validate that
-        // new length does not exactly match the length of the mmap or exceed
-        // it.
+        // new length does not exactly match or exceed the length of the mmap.
         while self.capacity() <= used.add_chk(entry_len)? {
             self.expand_to_fit(rb_self, self.capacity().mul_chk(2)?)?;
         }
