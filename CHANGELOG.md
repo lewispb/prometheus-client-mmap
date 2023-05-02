@@ -1,10 +1,14 @@
+## v0.23.1
+
+- Use c_long for Ruby string length !109
+
 ## v0.23.0
 
-# Drop musl precompiled gem and relax RubyGems dependency !106
+- Drop musl precompiled gem and relax RubyGems dependency !106
 
 ## v0.22.0
 
-# Re-implement write path in Rust !103
+- Re-implement write path in Rust !103
 
 ## v0.21.0
 
