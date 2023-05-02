@@ -11,7 +11,7 @@ stages:
 
 .install-ruby: &install-ruby
   - ruby -v
-  - gem update --no-document --system
+  - gem install bundler --no-document
   - bundle --version
   - bundle config --local path vendor
   - bundle install -j $(nproc)
@@ -21,6 +21,7 @@ stages:
   - bundle exec rake compile
 
 cache:
+  key: ${CI_JOB_IMAGE}
   paths:
     - vendor/ruby
 
@@ -63,10 +64,6 @@ builder:centos_7:
   script:
     - bundle exec rake spec
   image: registry.gitlab.com/gitlab-org/gitlab-omnibus-builder/centos_7:${BUILDER_IMAGE_REVISION}
-  cache:
-    key: "centos_7"
-    paths:
-      - vendor/ruby
 
 builder:centos_8:
   <<: *test-job
@@ -75,26 +72,20 @@ builder:centos_8:
   script:
     - bundle exec rake spec
   image: registry.gitlab.com/gitlab-org/gitlab-omnibus-builder/centos_8:${BUILDER_IMAGE_REVISION}
-  cache:
-    key: "centos_8"
-    paths:
-      - vendor/ruby
 
 i386/debian:bullseye:
   <<: *test-job
+  image: i386/debian:bullseye
   before_script:
     - apt-get update
-    - apt-get install -y curl ruby ruby-dev build-essential llvm-dev libclang-dev clang
-    - *install-rust
+    - apt-get install -y curl ruby ruby-dev build-essential llvm-dev libclang-dev clang git
+    - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --quiet --default-toolchain=1.65.0 --profile=minimal --default-host=i686-unknown-linux-gnu
+    - source "$HOME/.cargo/env"
     - *install-ruby-and-compile
     - curl -LsSf https://get.nexte.st/0.9/linux | tar zxf - -C ${CARGO_HOME:-~/.cargo}/bin
     - export LANG=C.UTF-8
   script:
     - bundle exec rake spec
-  cache:
-    key: "i386-debian-bullseye"
-    paths:
-      - vendor/ruby
 
 archlinux:ruby:2.5:
   <<: *test-job
@@ -106,10 +97,6 @@ archlinux:ruby:2.5:
     - curl -LsSf https://get.nexte.st/0.9/linux | tar zxf - -C ${CARGO_HOME:-~/.cargo}/bin
   script:
     - bundle exec rake spec
-  cache:
-    key: "archlinux-ruby2.5"
-    paths:
-      - vendor/ruby
 
 fuzzbert:
   image: ruby:2.7
@@ -208,10 +195,6 @@ gems:
   artifacts:
     paths:
       - pkg/*.gem
-  cache:
-    key: "gem-build-${CI_JOB_IMAGE}"
-    paths:
-      - vendor/ruby
   only:
     - tags
 
