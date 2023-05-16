@@ -202,7 +202,7 @@ prometheus_multiproc_dir=/tmp
 
 ### Multiprocess metrics via Rust extension
 
-If the environme variable `prometheus_rust_multiprocess_metrics=true` is set or if the `rust_multiprocess_metrics`
+If the environment variable `prometheus_rust_multiprocess_metrics=true` is set or if the `rust_multiprocess_metrics`
 configuration setting is `true` and the `fast_mmaped_file_rs` extension is available, it will be used to generate
 multiprocess metrics. This should be significantly faster than the C extension.
 
