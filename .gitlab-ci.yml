@@ -20,6 +20,10 @@ stages:
   - *install-ruby
   - bundle exec rake compile
 
+.test-ruby: &test-ruby
+  - bundle exec rake spec
+  - prometheus_rust_mmaped_file=true bundle exec rake spec
+
 cache:
   key: ${CI_JOB_IMAGE}
   paths:
@@ -39,6 +43,7 @@ before_script:
     RUBY_VERSION: "2.7"
   script:
     - bundle exec rake spec
+    - prometheus_rust_mmaped_file=true bundle exec rake spec
     - cd ext/fast_mmaped_file_rs && cargo nextest run
   artifacts:
     paths:
@@ -62,7 +67,7 @@ builder:centos_7:
     - source /opt/rh/llvm-toolset-7/enable
     - *install-ruby-and-compile
   script:
-    - bundle exec rake spec
+    - *test-ruby
   image: registry.gitlab.com/gitlab-org/gitlab-omnibus-builder/centos_7:${BUILDER_IMAGE_REVISION}
 
 builder:centos_8:
@@ -70,7 +75,7 @@ builder:centos_8:
   before_script:
     - *install-ruby-and-compile
   script:
-    - bundle exec rake spec
+    - *test-ruby
   image: registry.gitlab.com/gitlab-org/gitlab-omnibus-builder/centos_8:${BUILDER_IMAGE_REVISION}
 
 i386/debian:bullseye:
@@ -85,7 +90,7 @@ i386/debian:bullseye:
     - curl -LsSf https://get.nexte.st/0.9/linux | tar zxf - -C ${CARGO_HOME:-~/.cargo}/bin
     - export LANG=C.UTF-8
   script:
-    - bundle exec rake spec
+    - *test-ruby
 
 archlinux:ruby:2.5:
   <<: *test-job
@@ -96,7 +101,7 @@ archlinux:ruby:2.5:
     - *install-ruby-and-compile
     - curl -LsSf https://get.nexte.st/0.9/linux | tar zxf - -C ${CARGO_HOME:-~/.cargo}/bin
   script:
-    - bundle exec rake spec
+    - *test-ruby
 
 fuzzbert:
   image: ruby:2.7
@@ -104,6 +109,7 @@ fuzzbert:
     prometheus_multiproc_dir: tmp/
   script:
     - bundle exec fuzzbert fuzz/**/fuzz_*.rb --handler PrintAndExitHandler --limit 10000
+    - prometheus_rust_mmaped_file=true bundle exec fuzzbert fuzz/**/fuzz_*.rb --handler PrintAndExitHandler --limit 10000
 
 clang-format check:
   image: debian:bullseye-slim
@@ -138,6 +144,7 @@ rspec Address-Sanitizer:
     - RB_SYS_EXTRA_CARGO_ARGS='-Zbuild-std' CARGO_BUILD_TARGET=x86_64-unknown-linux-gnu rake compile -- --enable-address-sanitizer
     - export LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libasan.so.5
     - export ASAN_OPTIONS=atexit=true:verbosity=1
+    - prometheus_rust_mmaped_file=true bundle exec rspec > /dev/null
     - bundle exec rspec > /dev/null
 
 parsing Address-Sanitizer:
