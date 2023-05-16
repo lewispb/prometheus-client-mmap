@@ -7,7 +7,7 @@ require 'prometheus/client/helper/metrics_representation'
 require 'json'
 require 'optparse'
 
-require 'fast_mmaped_file'
+require 'fast_mmaped_file_rs'
 
 options = {}
 OptionParser.new do |opts|
@@ -49,7 +49,7 @@ def to_prom_text(files)
   files.map {|f| Prometheus::Client::Helper::PlainFile.new(f) }
     .map { |f| [f.filepath, f.multiprocess_mode.to_sym, f.type.to_sym, f.pid] }
     .transform { |files|
-      FastMmapedFile.to_metrics(files.to_a)
+      FastMmapedFileRs.to_metrics(files.to_a)
     }
 end
 
