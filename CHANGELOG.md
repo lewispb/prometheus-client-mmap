@@ -1,3 +1,8 @@
+## v0.24.0
+
+- Expose Rust extension for use in marshaling metrics and read/write values !111
+- Fix i386/debian CI job and refactor cache key handling !110
+
 ## v0.23.1
 
 - Use c_long for Ruby string length !109
