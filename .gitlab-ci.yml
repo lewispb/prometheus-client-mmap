@@ -214,7 +214,7 @@ gem_smoke_test:
   script:
     - gem install pkg/prometheus-client-mmap-*-x86_64-linux.gem
     - echo "Checking if Rust extension is available..."
-    - ruby -r 'prometheus/client/formats/text' -e "exit 1 unless Prometheus::Client::Formats::Text.rust_impl_available?"
+    - ruby -r 'prometheus/client/helper/loader' -e "exit 1 unless Prometheus::Client::Helper::Loader.rust_impl_available?"
   cache: []
   only:
     - tags
