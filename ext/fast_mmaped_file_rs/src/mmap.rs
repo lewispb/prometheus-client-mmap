@@ -162,7 +162,14 @@ impl MmapedFile {
         // no-op as of Ruby 3.1.
 
         let str = (*rb_self).str(rb_self)?;
-        let res = str.funcall("[]", args);
+        let substr: RString = str.funcall("[]", args)?;
+
+        // Track shared child strings which  use the same backing storage. We
+        // don't need to update their address, but do need to zero out their
+        // length when unmapping.
+        if Self::rb_string_is_shared(substr) {
+            (*rb_self).track_rstring(rb_self, substr)?;
+        }
 
         // The C implementation does this, perhaps to validate that the len we
         // provided is actually being used.
@@ -171,7 +178,7 @@ impl MmapedFile {
             Ok(())
         })?;
 
-        res
+        Ok(substr)
     }
 
     /// Document-method: msync
