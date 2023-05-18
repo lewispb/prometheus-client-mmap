@@ -234,8 +234,10 @@ impl MmapedFile {
             Ok(())
         })?;
 
+        let ptr = rs_self.inner(|inner| Ok(inner.as_ptr() as usize))?;
+
         // Update each String object to be zero-length.
-        rs_self.update_weak_map(rb_self)?;
+        rs_self.update_weak_map(rb_self, ptr)?;
 
         // Remove the `InnerMmap` from the `RwLock`. This will drop
         // end of this function, unmapping and closing the file.
@@ -372,7 +374,7 @@ impl MmapedFile {
     /// If we reallocate, any live Ruby strings provided by the `str()` method
     /// will be invalidated. We need to iterate over them using and update their
     /// heap pointers to the newly allocated memory region.
-    fn update_weak_map(&self, rb_self: Obj<Self>) -> magnus::error::Result<()> {
+    fn update_weak_map(&self, rb_self: Obj<Self>, old_ptr: usize) -> magnus::error::Result<()> {
         let tracker: Value = rb_self.ivar_get("@weak_obj_tracker")?;
 
         let (new_ptr, new_len) = (*rb_self).inner(|inner| {
@@ -394,6 +396,27 @@ impl MmapedFile {
                 // Convert the magnus wrapper type to a raw string exposed by `rb_sys`,
                 // which provides access to its internals.
                 let mut raw_str = Self::rb_string_internal(str);
+
+                // Shared string have their own `ptr` and `len` values, but `aux`
+                // is the id of the parent string so the GC can track this
+                // dependency. The `ptr` will always be an offset from the base
+                // address of the mmap, and `len` will be the length of the mmap
+                // less the offset from the base.
+                if Self::rb_string_is_shared(str) && new_len > 0 {
+                    // Calculate how far into the original mmap the shared string
+                    // started and update to the equivalent address in the new
+                    // one.
+                    let substr_ptr = raw_str.as_ref().as_.heap.ptr;
+                    let offset = substr_ptr.offset_from(old_ptr);
+
+                    raw_str.as_mut().as_.heap.ptr = self.as_mut_ptr().offset(offset);
+
+                    let current_len = raw_str.as_ref().as_.heap.len;
+                    let new_shared_len = old_cap as c_long + current_len;
+
+                    raw_str.as_mut().as_.heap.len = new_shared_len;
+                    continue;
+                }
 
                 // Update the string to point to the new mmapped file.
                 // We're matching the behavior of Ruby's `str_new_static` function.
@@ -444,6 +467,8 @@ impl MmapedFile {
         }
 
         if new_cap != self.capacity() {
+            let old_ptr = self.inner(|inner| Ok(inner.as_ptr() as usize))?;
+
             // Drop the old mmap.
             let (mut file, path) = self.take_inner()?.munmap();
 
@@ -454,7 +479,7 @@ impl MmapedFile {
 
             self.insert_inner(new_inner)?;
 
-            return self.update_weak_map(rb_self);
+            return self.update_weak_map(rb_self, old_ptr);
         }
 
         Ok(())
@@ -716,6 +741,12 @@ mod test {
         let value_range = Range::new(HEADER_SIZE, 24, false).unwrap().as_value();
         let value_str = MmapedFile::slice(obj, &[value_range]).unwrap();
 
+        // Ruby's shared strings are only created when they go to the end of
+        // original string.
+        let len = rs_self.inner(|inner| Ok(inner.len())).unwrap();
+        let shareable_range = Range::new(1, len - 1, false).unwrap().as_value();
+        let shared_slice = MmapedFile::slice(obj, &[shareable_range]).unwrap();
+
         let orig_ptr = rs_self.inner(|inner| Ok(inner.as_ptr())).unwrap();
         // Expand a bunch to ensure we remap
         for _ in 0..16 {
@@ -726,6 +757,7 @@ mod test {
 
         // If we haven't updated the pointer to the newly remapped file this will segfault.
         let _: Value = eval!("puts str", str = value_str).unwrap();
+        let _: Value = eval!("puts shared", shared = shared_slice).unwrap();
     }
 
     #[test]
