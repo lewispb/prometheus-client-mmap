@@ -678,7 +678,13 @@ mod test {
         let value_range = Range::new(HEADER_SIZE, 24, false).unwrap().as_value();
         let value_slice = MmapedFile::slice(obj, &[value_range]).unwrap();
 
-        rs_self.expand_to_fit(obj, rs_self.capacity() * 2).unwrap();
+        let orig_ptr = rs_self.inner(|inner| Ok(inner.as_ptr())).unwrap();
+        // Expand a bunch to ensure we remap
+        for _ in 0..16 {
+            rs_self.expand_to_fit(obj, rs_self.capacity() * 2).unwrap();
+        }
+        let new_ptr = rs_self.inner(|inner| Ok(inner.as_ptr())).unwrap();
+        assert!(orig_ptr != new_ptr);
 
         // If we haven't updated the pointer to the newly remapped file this will segfault.
         let _: Value = eval!("puts str", str = value_slice).unwrap();
