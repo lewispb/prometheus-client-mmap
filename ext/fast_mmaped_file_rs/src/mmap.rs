@@ -346,6 +346,10 @@ impl MmapedFile {
         // UNWRAP: We created this value as a string above.
         let str = RString::from_value(val).unwrap();
 
+        // Freeze the root string so it can't be mutated out from under any
+        // substrings created. This object is never exposed to callers.
+        str.freeze();
+
         // Track the RString in our `WeakMap` so we can update its address if
         // we re-mmap the backing file.
         (*rb_self).track_rstring(rb_self, str)?;
