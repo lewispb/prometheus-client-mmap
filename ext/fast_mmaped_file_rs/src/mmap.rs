@@ -234,10 +234,8 @@ impl MmapedFile {
             Ok(())
         })?;
 
-        let ptr = rs_self.inner(|inner| Ok(inner.as_ptr() as usize))?;
-
         // Update each String object to be zero-length.
-        rs_self.update_weak_map(rb_self, ptr)?;
+        rs_self.update_weak_map(rb_self, rs_self.as_mut_ptr(), rs_self.capacity())?;
 
         // Remove the `InnerMmap` from the `RwLock`. This will drop
         // end of this function, unmapping and closing the file.
@@ -375,16 +373,15 @@ impl MmapedFile {
     /// If we reallocate, any live Ruby strings provided by the `str()` method
     /// will be invalidated. We need to iterate over them using and update their
     /// heap pointers to the newly allocated memory region.
-    fn update_weak_map(&self, rb_self: Obj<Self>, old_ptr: usize) -> magnus::error::Result<()> {
+    fn update_weak_map(
+        &self,
+        rb_self: Obj<Self>,
+        old_ptr: *const i8,
+        old_cap: usize,
+    ) -> magnus::error::Result<()> {
         let tracker: Value = rb_self.ivar_get("@weak_obj_tracker")?;
 
-        let (new_ptr, new_len) = (*rb_self).inner(|inner| {
-            // Pointers are not `Send`, convert it to usize to allow capture in closure.
-            let new_ptr = inner.as_ptr() as usize;
-            let new_len = util::cast_chk::<_, c_long>(inner.len(), "mmap len")?;
-
-            Ok((new_ptr, new_len))
-        })?;
+        let new_len = self.inner(|inner| util::cast_chk::<_, c_long>(inner.len(), "mmap len"))?;
 
         // Iterate over the values of the `WeakMap`.
         for val in tracker.enumeratorize("each_value", ()) {
@@ -429,7 +426,7 @@ impl MmapedFile {
                 // string pointers, causing a segfault.
                 //
                 // See https://gitlab.com/gitlab-org/ruby/gems/prometheus-client-mmap/-/issues/45
-                raw_str.as_mut().as_.heap.ptr = new_ptr as _;
+                raw_str.as_mut().as_.heap.ptr = self.as_mut_ptr();
                 raw_str.as_mut().as_.heap.len = new_len;
             }
         }
@@ -468,7 +465,8 @@ impl MmapedFile {
         }
 
         if new_cap != self.capacity() {
-            let old_ptr = self.inner(|inner| Ok(inner.as_ptr() as usize))?;
+            let old_ptr = self.as_mut_ptr();
+            let old_cap = self.capacity();
 
             // Drop the old mmap.
             let (mut file, path) = self.take_inner()?.munmap();
@@ -480,7 +478,7 @@ impl MmapedFile {
 
             self.insert_inner(new_inner)?;
 
-            return self.update_weak_map(rb_self, old_ptr);
+            return self.update_weak_map(rb_self, old_ptr, old_cap);
         }
 
         Ok(())
