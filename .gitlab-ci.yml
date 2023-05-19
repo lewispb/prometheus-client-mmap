@@ -130,6 +130,16 @@ rustfmt check:
   script:
     - cargo fmt --manifest-path ext/fast_mmaped_file_rs/Cargo.toml -- --check
 
+clippy check:
+  image: debian:bullseye-slim
+  before_script:
+    - apt-get update
+    - apt-get install -y curl ruby ruby-dev build-essential llvm-dev libclang-dev clang git
+    - *install-rust
+    - rustup component add clippy
+  script:
+    - cargo clippy --manifest-path ext/fast_mmaped_file_rs/Cargo.toml
+
 rspec Address-Sanitizer:
   image: debian:bullseye-slim
   before_script:
