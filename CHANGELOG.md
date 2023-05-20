@@ -1,3 +1,7 @@
+## v0.24.3
+
+- mmap: Use C types when interfacing with Ruby !116
+
 ## v0.24.2
 
 - Start tracking shared child strings !114
