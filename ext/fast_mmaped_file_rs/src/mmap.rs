@@ -4,7 +4,7 @@ use magnus::rb_sys::{AsRawValue, FromRawValue};
 use magnus::typed_data::Obj;
 use magnus::value::Fixnum;
 use magnus::{eval, scan_args, Error, Integer, RArray, RClass, RHash, RString, Value};
-use nix::libc::{c_long, c_ulong};
+use nix::libc::{c_char, c_long, c_ulong};
 use rb_sys::rb_str_new_static;
 use std::fs::File;
 use std::io::{prelude::*, SeekFrom};
@@ -243,7 +243,8 @@ impl MmapedFile {
         })?;
 
         // Update each String object to be zero-length.
-        rs_self.update_weak_map(rb_self, rs_self.as_mut_ptr(), rs_self.capacity())?;
+        let cap = util::cast_chk::<_, c_long>(rs_self.capacity(), "capacity")?;
+        rs_self.update_weak_map(rb_self, rs_self.as_mut_ptr(), cap)?;
 
         // Remove the `InnerMmap` from the `RwLock`. This will drop
         // end of this function, unmapping and closing the file.
@@ -384,8 +385,8 @@ impl MmapedFile {
     fn update_weak_map(
         &self,
         rb_self: Obj<Self>,
-        old_ptr: *const i8,
-        old_cap: usize,
+        old_ptr: *const c_char,
+        old_cap: c_long,
     ) -> magnus::error::Result<()> {
         let tracker: Value = rb_self.ivar_get("@weak_obj_tracker")?;
 
@@ -418,7 +419,7 @@ impl MmapedFile {
                     raw_str.as_mut().as_.heap.ptr = self.as_mut_ptr().offset(offset);
 
                     let current_len = raw_str.as_ref().as_.heap.len;
-                    let new_shared_len = old_cap as c_long + current_len;
+                    let new_shared_len = old_cap + current_len;
 
                     raw_str.as_mut().as_.heap.len = new_shared_len;
                     continue;
@@ -474,7 +475,7 @@ impl MmapedFile {
 
         if new_cap != self.capacity() {
             let old_ptr = self.as_mut_ptr();
-            let old_cap = self.capacity();
+            let old_cap = util::cast_chk::<_, c_long>(self.capacity(), "capacity")?;
 
             // Drop the old mmap.
             let (mut file, path) = self.take_inner()?.munmap();
@@ -545,10 +546,10 @@ impl MmapedFile {
             .map_err(|e| e.into())
     }
 
-    fn as_mut_ptr(&self) -> *mut i8 {
+    fn as_mut_ptr(&self) -> *mut c_char {
         // UNWRAP: This is actually infallible, but we need to
         // wrap it in a `Result` for use with `inner()`.
-        self.inner(|inner| Ok(inner.as_mut_ptr() as *mut i8))
+        self.inner(|inner| Ok(inner.as_mut_ptr() as *mut c_char))
             .unwrap()
     }
 
