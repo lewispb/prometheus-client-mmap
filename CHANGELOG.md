@@ -1,3 +1,12 @@
+## v0.24.2
+
+- Start tracking shared child strings !114
+- Convert 'type_' to non-static Symbol !115
+
+## v0.24.1
+
+- ci: Fix smoke test !113
+
 ## v0.24.0
 
 - Expose Rust extension for use in marshaling metrics and read/write values !111
