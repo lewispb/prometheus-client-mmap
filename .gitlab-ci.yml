@@ -154,6 +154,7 @@ rspec Address-Sanitizer:
     - RB_SYS_EXTRA_CARGO_ARGS='-Zbuild-std' CARGO_BUILD_TARGET=x86_64-unknown-linux-gnu bundle exec rake compile -- --enable-address-sanitizer
     - export LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libasan.so.5
     - export ASAN_OPTIONS=atexit=true:verbosity=1
+    - export LSAN_OPTIONS=suppressions=known-leaks-suppression.txt
     - prometheus_rust_mmaped_file=true bundle exec rspec > /dev/null
     - bundle exec rspec > /dev/null
 
