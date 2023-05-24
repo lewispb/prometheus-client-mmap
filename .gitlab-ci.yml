@@ -141,10 +141,10 @@ clippy check:
     - cargo clippy --manifest-path ext/fast_mmaped_file_rs/Cargo.toml
 
 rspec Address-Sanitizer:
-  image: debian:bullseye-slim
+  image: ruby:3.1
   before_script:
     - apt-get update
-    - apt-get install -y git libasan5 ruby ruby-dev gem build-essential curl llvm-dev libclang-dev clang
+    - apt-get install -y git libasan5 build-essential curl llvm-dev libclang-dev clang
     - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --quiet --default-toolchain=nightly-2022-11-03 --profile=minimal
     - source "$HOME/.cargo/env"
     - rustup component add rust-src
@@ -154,14 +154,15 @@ rspec Address-Sanitizer:
     - RB_SYS_EXTRA_CARGO_ARGS='-Zbuild-std' CARGO_BUILD_TARGET=x86_64-unknown-linux-gnu bundle exec rake compile -- --enable-address-sanitizer
     - export LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libasan.so.5
     - export ASAN_OPTIONS=atexit=true:verbosity=1
+    - export LSAN_OPTIONS=suppressions=known-leaks-suppression.txt
     - prometheus_rust_mmaped_file=true bundle exec rspec > /dev/null
     - bundle exec rspec > /dev/null
 
 parsing Address-Sanitizer:
-  image: debian:bullseye-slim
+  image: ruby:3.1
   before_script:
     - apt-get update
-    - apt-get install -y git libasan5 ruby ruby-dev gem build-essential curl llvm-dev libclang-dev clang
+    - apt-get install -y git libasan5 build-essential curl llvm-dev libclang-dev clang
     - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --quiet --default-toolchain=nightly-2022-11-03 --profile=minimal
     - source "$HOME/.cargo/env"
     - rustup component add rust-src
@@ -179,10 +180,10 @@ parsing Address-Sanitizer:
     - bundle exec bin/parse -t tmp/*.db > /dev/null
 
 pages:
-  image: ruby:2.7
+  image: ruby:3.1
   stage: deploy
   dependencies:
-    - "ruby: [2.7]"
+    - "ruby: [3.1]"
   script:
     - mv coverage/ public/
   artifacts:
