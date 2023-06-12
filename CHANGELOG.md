@@ -1,3 +1,8 @@
+## v0.24.4
+
+- ci: Run pages and ASAN on Ruby 3.1 !117
+- parser: Don't assume values don't contain commas !118
+
 ## v0.24.3
 
 - mmap: Use C types when interfacing with Ruby !116
