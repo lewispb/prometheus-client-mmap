@@ -1,3 +1,7 @@
+## v0.24.5
+
+- file_entry: Use serde_json to parse entries !119
+
 ## v0.24.4
 
 - ci: Run pages and ASAN on Ruby 3.1 !117
