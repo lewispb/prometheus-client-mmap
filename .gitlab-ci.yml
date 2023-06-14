@@ -61,6 +61,16 @@ ruby:
     matrix:
       - RUBY_VERSION: ["2.7", "3.0", "3.1", "3.2"]
 
+ruby-head:
+  <<: *test-job
+  image: rubocophq/ruby-snapshot:latest
+  before_script:
+    - apt-get update
+    - apt-get install -y llvm-dev libclang-dev clang
+    - *install-rust
+    - *install-ruby-and-compile
+    - curl -LsSf https://get.nexte.st/0.9/linux | tar zxf - -C ${CARGO_HOME:-~/.cargo}/bin
+
 builder:centos_7:
   <<: *test-job
   before_script:
