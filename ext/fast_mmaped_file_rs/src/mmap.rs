@@ -418,7 +418,7 @@ impl MmapedFile {
 
                     raw_str.as_mut().as_.heap.ptr = self.as_mut_ptr().offset(offset);
 
-                    let current_len = self.raw_rstring_len(raw_str);
+                    let current_len = str.len() as c_long;
                     let new_shared_len = old_cap + current_len;
 
                     self.update_rstring_len(raw_str, new_shared_len);
@@ -642,16 +642,6 @@ impl MmapedFile {
     unsafe fn update_rstring_len(&self, mut raw_str: NonNull<rb_sys::RString>, new_len: c_long) {
         raw_str.as_mut().len = new_len;
     }
-
-    #[cfg(ruby_lte_3_2)]
-    unsafe fn raw_rstring_len(&self, raw_str: NonNull<rb_sys::RString>) -> c_long {
-        return raw_str.as_ref().as_.heap.len;
-    }
-
-    #[cfg(ruby_gte_3_3)]
-    unsafe fn raw_rstring_len(&self, raw_str: NonNull<rb_sys::RString>) -> c_long {
-        return raw_str.as_ref().len;
-    }
 }
 
 #[cfg(test)]
@@ -792,8 +782,7 @@ mod test {
                     if str.as_raw() == child_id {
                         assert_eq!(parent_id, raw_str.as_ref().as_.heap.aux.shared);
 
-                        let child_offset =
-                            mmap_len as isize - rs_self.raw_rstring_len(raw_str) as isize;
+                        let child_offset = mmap_len as isize - str.len() as isize;
                         assert_eq!(mmap_ptr.offset(child_offset), raw_str.as_ref().as_.heap.ptr);
 
                         child_checked = true;
@@ -801,7 +790,7 @@ mod test {
                         assert_eq!(parent_id, str.as_raw());
 
                         assert_eq!(mmap_ptr, raw_str.as_ref().as_.heap.ptr);
-                        assert_eq!(mmap_len as c_long, rs_self.raw_rstring_len(raw_str));
+                        assert_eq!(mmap_len as c_long, str.len() as c_long);
                         assert!(raw_str.as_ref().basic.flags & (STR_SHARED | STR_NOEMBED) > 0);
                         assert!(str.is_frozen());
 
