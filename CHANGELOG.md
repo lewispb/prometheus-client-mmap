@@ -1,3 +1,7 @@
+## v0.25.0
+
+- fix: make C and Rust extensions compatible with Ruby 3.3 RString changes !120
+
 ## v0.24.5
 
 - file_entry: Use serde_json to parse entries !119
