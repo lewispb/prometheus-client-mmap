@@ -22,7 +22,7 @@ stages:
 
 .test-ruby: &test-ruby
   - bundle exec rake spec
-  - prometheus_rust_mmaped_file=true bundle exec rake spec
+  - prometheus_rust_mmaped_file=false bundle exec rake spec
 
 cache:
   key: ${CI_JOB_IMAGE}
@@ -43,7 +43,7 @@ before_script:
     RUBY_VERSION: "2.7"
   script:
     - bundle exec rake spec
-    - prometheus_rust_mmaped_file=true bundle exec rake spec
+    - prometheus_rust_mmaped_file=false bundle exec rake spec
     - cd ext/fast_mmaped_file_rs && cargo nextest run
   artifacts:
     paths:
@@ -119,7 +119,7 @@ fuzzbert:
     prometheus_multiproc_dir: tmp/
   script:
     - bundle exec fuzzbert fuzz/**/fuzz_*.rb --handler PrintAndExitHandler --limit 10000
-    - prometheus_rust_mmaped_file=true bundle exec fuzzbert fuzz/**/fuzz_*.rb --handler PrintAndExitHandler --limit 10000
+    - prometheus_rust_mmaped_file=false bundle exec fuzzbert fuzz/**/fuzz_*.rb --handler PrintAndExitHandler --limit 10000
 
 clang-format check:
   image: debian:bullseye-slim
@@ -165,7 +165,7 @@ rspec Address-Sanitizer:
     - export LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libasan.so.5
     - export ASAN_OPTIONS=atexit=true:verbosity=1
     - export LSAN_OPTIONS=suppressions=known-leaks-suppression.txt
-    - prometheus_rust_mmaped_file=true bundle exec rspec > /dev/null
+    - prometheus_rust_mmaped_file=false bundle exec rspec > /dev/null
     - bundle exec rspec > /dev/null
 
 parsing Address-Sanitizer:
