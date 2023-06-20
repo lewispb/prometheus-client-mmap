@@ -34,7 +34,7 @@ http_requests = prometheus.counter(:http_requests, 'A counter of HTTP requests m
 http_requests.increment
 ```
 
-## Rust extension (experimental)
+## Rust extension
 
 In an effort to improve maintainability, there is now an optional Rust
 implementation that reads the metric files and outputs the multiprocess

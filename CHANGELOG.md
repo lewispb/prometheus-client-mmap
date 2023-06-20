@@ -1,3 +1,8 @@
+## v0.26.0
+
+- Enable Rust extension by default !122
+- ci: Fix address sanitizer jobs !123
+
 ## v0.25.0
 
 - fix: make C and Rust extensions compatible with Ruby 3.3 RString changes !120
