@@ -1,3 +1,7 @@
+## v0.26.1
+
+- Use Kernel#warn instead of Prometheus::Client.logger.info when Rust extension not available !124
+
 ## v0.26.0
 
 - Enable Rust extension by default !122
