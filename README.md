@@ -10,7 +10,24 @@ through a HTTP interface. Intended to be used together with a
 
 [![Gem Version][4]](http://badge.fury.io/rb/prometheus-client-mmap)
 [![Build Status][3]](https://gitlab.com/gitlab-org/prometheus-client-mmap/commits/master)
-[![Dependency Status][5]](https://gemnasium.com/prometheus/prometheus-client-mmap)
+
+## Installation
+
+prometheus-client-mmap ships with [precompiled native gems](https://rubygems.org/gems/prometheus-client-mmap).
+Install the gem via:
+
+```shell
+gem install prometheus-client-mmap
+```
+
+### Requirements for building from source
+
+Building from source requires a number of dependencies:
+
+* Rust v1.65+
+* clang 5.0 or higher for [bindgen](https://rust-lang.github.io/rust-bindgen/requirements.html)
+* `make`
+* A C compiler (for legacy extension, which will be removed soon)
 
 ## Usage
 
@@ -36,7 +53,7 @@ http_requests.increment
 
 ## Rust extension
 
-In an effort to improve maintainability, there is now an optional Rust
+In an effort to improve maintainability, there is now a Rust
 implementation that reads the metric files and outputs the multiprocess
 metrics to text. If `rustc` is available, then the Rust extension will
 be built automatically. The `use_rust` keyword argument can be used:
@@ -45,8 +62,10 @@ be built automatically. The `use_rust` keyword argument can be used:
 puts Prometheus::Client::Formats::Text.marshal_multiprocess(use_rust: true)
 ```
 
+Starting with v0.26.0, `use_rust` defaults to `true`.
+
 Note that this parameter will likely be deprecated and removed once the Rust
-extension becomes the default mode.
+extension becomes the only supported mode.
 
 ### Rack middleware
 
