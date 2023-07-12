@@ -29,7 +29,11 @@ module Prometheus
               load_rust_extension
               true
             rescue LoadError
-              Prometheus::Client.logger.info('FastMmapedFileRs unavailable')
+              warn <<~WARN
+WARNING: The Rust extension for prometheus-client-mmap is unavailable, falling back to the legacy C extension.
+  The Rust extension will be required in the next version. If you are compiling this gem from source,
+  ensure your build system has a Rust compiler and clang: https://gitlab.com/gitlab-org/ruby/gems/prometheus-client-mmap
+WARN
               false
             end
           end
