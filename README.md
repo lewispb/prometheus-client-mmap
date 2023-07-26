@@ -260,7 +260,7 @@ To use it add this line to your `configure` block:
 
 ## Tools
 
-###`bin/parse`
+### `bin/parse`
 
 This command can be used to parse metric files located on the filesystem just like a metric exporter would.
 It outputs either `json` formatted raw data or digested data in prometheus `text` format.
