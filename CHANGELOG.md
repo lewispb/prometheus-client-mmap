@@ -1,3 +1,9 @@
+## v0.27.0
+
+- Allow use of `instance` and `job` labels !125
+- Fix header formatting issue !126
+- cargo: Update to magnus 0.6.0 !127
+
 ## v0.26.1
 
 - Use Kernel#warn instead of Prometheus::Client.logger.info when Rust extension not available !124
