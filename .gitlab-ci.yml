@@ -37,6 +37,7 @@ before_script:
 
 .test-job: &test-job
   image: ruby:${RUBY_VERSION}
+  stage: test
   variables:
     prometheus_multiproc_dir: tmp/
     BUILDER_IMAGE_REVISION: "4.9.1"
