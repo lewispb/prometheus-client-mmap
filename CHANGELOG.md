@@ -1,3 +1,7 @@
+## v0.28.0
+
+- Add helper to provide Puma worker PIDs !128
+
 ## v0.27.0
 
 - Allow use of `instance` and `job` labels !125
