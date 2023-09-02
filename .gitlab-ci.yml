@@ -103,11 +103,11 @@ i386/debian:bullseye:
   script:
     - *test-ruby
 
-archlinux:ruby:2.5:
+archlinux:ruby:3.0:
   <<: *test-job
   image: archlinux/archlinux:base
   before_script:
-    - pacman -Sy --noconfirm git gcc clang make ruby ruby-bundler ruby-rdoc ruby-rake which grep gawk procps-ng
+    - pacman -Sy --noconfirm git gcc clang make ruby ruby-bundler ruby-rdoc ruby-rake which grep gawk procps-ng glibc
     - *install-rust
     - *install-ruby-and-compile
     - curl -LsSf https://get.nexte.st/0.9/linux | tar zxf - -C ${CARGO_HOME:-~/.cargo}/bin
