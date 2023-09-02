@@ -241,8 +241,8 @@ To use the C extension, set the environment variable
 
 ### PID cardinality
 
-In multiprocess setup e.g. running under Unicorn, having worker process restart often can
-lead to performance problems when proccesing metric files. By default each process using
+In multiprocess setup e.g. running under Unicorn or Puma, having worker process restart often
+can lead to performance problems when proccesing metric files. By default each process using
 Prometheus metrics will create a set of files based on that process PID. With high worker
 churn this will lead to creation of thousands of files and in turn will cause very noticable
 slowdown when displaying metrics
@@ -250,12 +250,18 @@ slowdown when displaying metrics
 To reduce this problem, a surrogate process id can be used. Set of all such IDs needs
 have low cardinality, and each process id must be unique among all running process.
 
-For Unicorn a worker id/number can be used to greatly speedup the metrics rendering.
+For Unicorn and Puma a worker id/number can be used to greatly speedup the metrics rendering.
 
-To use it add this line to your `configure` block:
+If you are using Unicorn, add this line to your `configure` block:
 
 ```ruby
   config.pid_provider = Prometheus::Client::Support::Unicorn.method(:worker_pid_provider)
+```
+
+If you are using Puma, add this line to your `configure` block:
+
+```ruby
+  config.pid_provider = Prometheus::Client::Support::Puma.method(:worker_pid_provider)
 ```
 
 ## Tools
