@@ -1,3 +1,8 @@
+## v0.28.1
+
+- Avoid file truncation in munmap !130
+- ci: Disable testing of C extension !131
+
 ## v0.28.0
 
 - Add helper to provide Puma worker PIDs !128
