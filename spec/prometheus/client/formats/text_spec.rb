@@ -121,6 +121,8 @@ describe Prometheus::Client::Formats::Text do
           allow(Prometheus::Client.configuration).to receive(:rust_multiprocess_metrics).and_return(use_rust)
           # reset all current metrics
           Prometheus::Client::MmapedValue.class_variable_set(:@@files, {})
+
+          skip if !use_rust && ENV['SKIP_C_EXTENSION_TESTING']
         end
 
         context 'pid provider returns compound ID', :temp_metrics_dir, :sample_metrics do
