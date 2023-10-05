@@ -5,7 +5,7 @@ require 'prometheus/client/version'
 Gem::Specification.new do |s|
   s.name              = 'prometheus-client-mmap'
   s.version           = Prometheus::Client::VERSION
-  s.summary           = 'A suite of instrumentation metric primitives' \
+  s.summary           = 'A suite of instrumentation metric primitives ' \
                         'that can be exposed through a web services interface.'
   s.authors           = ['Tobias Schmidt', 'Paweł Chojnacki', 'Stan Hu', 'Will Chandler']
   s.email             = ['ts@soundcloud.com', 'pawel@gitlab.com', 'stanhu@gmail.com', 'wchandler@gitlab.com']
