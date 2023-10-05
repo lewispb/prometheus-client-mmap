@@ -189,12 +189,6 @@ static void mm_free(mm_ipc *i_mm) {
         }
 
         if (i_mm->t->path != (char *)-1) {
-            if (i_mm->t->real < i_mm->t->len && i_mm->t->vscope != MAP_PRIVATE &&
-                truncate(i_mm->t->path, i_mm->t->real) == -1) {
-                free(i_mm->t->path);
-                free(i_mm);
-                rb_raise(rb_eTypeError, "truncate");
-            }
             free(i_mm->t->path);
         }
     }
@@ -414,10 +408,6 @@ VALUE mm_unmap(VALUE obj) {
         }
 
         if (i_mm->t->path != (char *)-1) {
-            if (i_mm->t->real < i_mm->t->len && i_mm->t->vscope != MAP_PRIVATE &&
-                truncate(i_mm->t->path, i_mm->t->real) == -1) {
-                rb_raise(rb_eTypeError, "truncate");
-            }
             free(i_mm->t->path);
         }
 
