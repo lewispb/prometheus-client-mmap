@@ -43,11 +43,6 @@ gemspec = Gem::Specification.load(File.expand_path('../prometheus-client-mmap.ge
 
 Gem::PackageTask.new(gemspec)
 
-Rake::ExtensionTask.new('fast_mmaped_file', gemspec) do |ext|
-  ext.cross_compile = true
-  ext.cross_platform = cross_platforms
-end
-
 Rake::ExtensionTask.new('fast_mmaped_file_rs', gemspec) do |ext|
   ext.source_pattern = "*.{rs,toml}"
   ext.cross_compile = true
