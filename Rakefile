@@ -1,4 +1,5 @@
 require 'bundler'
+require 'rake/clean'
 require 'rspec/core/rake_task'
 require 'rubocop/rake_task'
 require 'rake/extensiontask'
@@ -12,6 +13,11 @@ cross_platforms = %w[
   x86_64-darwin
   x86_64-linux
 ]
+
+CLEAN.include FileList['**/*{.o,.so,.dylib,.bundle}'],
+              FileList['**/extconf.h'],
+              FileList['**/Makefile'],
+              FileList['pkg/']
 
 desc 'Default: run specs'
 task default: [:spec]
@@ -42,11 +48,6 @@ end
 gemspec = Gem::Specification.load(File.expand_path('../prometheus-client-mmap.gemspec', __FILE__))
 
 Gem::PackageTask.new(gemspec)
-
-Rake::ExtensionTask.new('fast_mmaped_file', gemspec) do |ext|
-  ext.cross_compile = true
-  ext.cross_platform = cross_platforms
-end
 
 Rake::ExtensionTask.new('fast_mmaped_file_rs', gemspec) do |ext|
   ext.source_pattern = "*.{rs,toml}"

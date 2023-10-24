@@ -22,7 +22,6 @@ stages:
 
 .test-ruby: &test-ruby
   - bundle exec rake spec
-  - prometheus_rust_mmaped_file=false bundle exec rake spec
 
 cache:
   key: ${CI_JOB_IMAGE}
@@ -45,7 +44,6 @@ before_script:
     SKIP_C_EXTENSION_TESTING: "1"
   script:
     - bundle exec rake spec
-    - prometheus_rust_mmaped_file=false bundle exec rake spec
     - cd ext/fast_mmaped_file_rs && cargo nextest run
   artifacts:
     paths:
@@ -121,16 +119,6 @@ fuzzbert:
     prometheus_multiproc_dir: tmp/
   script:
     - bundle exec fuzzbert fuzz/**/fuzz_*.rb --handler PrintAndExitHandler --limit 10000
-    - prometheus_rust_mmaped_file=false bundle exec fuzzbert fuzz/**/fuzz_*.rb --handler PrintAndExitHandler --limit 10000
-
-clang-format check:
-  image: debian:bullseye-slim
-  before_script:
-    - apt-get update
-    - apt-get install -y clang-format git
-  script:
-    - find ext/ -name '*.[ch]' | xargs clang-format -style=file -i
-    - git diff --exit-code
 
 rustfmt check:
   image: debian:bullseye-slim
@@ -236,8 +224,7 @@ gem_smoke_test:
     - ruby -v
   script:
     - gem install pkg/prometheus-client-mmap-*-x86_64-linux.gem
-    - echo "Checking if Rust extension is available..."
-    - ruby -r 'prometheus/client/helper/loader' -e "exit 1 unless Prometheus::Client::Helper::Loader.rust_impl_available?"
+    - ruby -r 'prometheus/client' -e "exit 0"
   cache: []
   only:
     - tags

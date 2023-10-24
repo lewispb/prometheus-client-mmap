@@ -2,7 +2,7 @@ require 'fuzzbert'
 require 'tempfile'
 require 'prometheus/client'
 require 'prometheus/client/helper/mmaped_file'
-require 'fast_mmaped_file'
+require 'fast_mmaped_file_rs'
 
 module MmapedFileHelper
   def self.assert_equals(a, b)

@@ -53,19 +53,9 @@ http_requests.increment
 
 ## Rust extension
 
-In an effort to improve maintainability, there is now a Rust
+This gem now uses a rewritten Rust extension instead of C.
 implementation that reads the metric files and outputs the multiprocess
-metrics to text. If `rustc` is available, then the Rust extension will
-be built automatically. The `use_rust` keyword argument can be used:
-
-```ruby
-puts Prometheus::Client::Formats::Text.marshal_multiprocess(use_rust: true)
-```
-
-Starting with v0.26.0, `use_rust` defaults to `true`.
-
-Note that this parameter will likely be deprecated and removed once the Rust
-extension becomes the only supported mode.
+metrics to text. This implementation is significantly faster than the C extension.
 
 ### Rack middleware
 
@@ -218,24 +208,6 @@ Set `prometheus_multiproc_dir` environment variable to the path where you want m
 ```
 prometheus_multiproc_dir=/tmp
 ```
-
-### Multiprocess metrics via Rust extension
-
-By default, the Rust extension will be used to read and write multiprocess
-metrics if the `fast_mmaped_file_rs` extension is available. This should
-be significantly faster than the C extension.
-
-If the environment variable `prometheus_rust_multiprocess_metrics=false`
-is set or if the `rust_multiprocess_metrics` configuration setting is
-`false` , the C extension will be used.
-
-### Read and write metrics via Rust extension
-
-By default, the Rust extension will be used to read and write metrics
-from the mmaped file if the `fast_mmaped_file_rs` extension is available.
-
-To use the C extension, set the environment variable
-`prometheus_rust_mmaped_file=false`.
 
 ## Pitfalls
 
