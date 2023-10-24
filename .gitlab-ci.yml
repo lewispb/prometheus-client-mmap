@@ -120,15 +120,6 @@ fuzzbert:
   script:
     - bundle exec fuzzbert fuzz/**/fuzz_*.rb --handler PrintAndExitHandler --limit 10000
 
-clang-format check:
-  image: debian:bullseye-slim
-  before_script:
-    - apt-get update
-    - apt-get install -y clang-format git
-  script:
-    - find ext/ -name '*.[ch]' | xargs clang-format -style=file -i
-    - git diff --exit-code
-
 rustfmt check:
   image: debian:bullseye-slim
   before_script:
