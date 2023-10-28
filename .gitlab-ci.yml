@@ -6,7 +6,7 @@ stages:
   - release
 
 .install-rust: &install-rust
-  - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --quiet --default-toolchain=1.65.0 --profile=minimal
+  - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --quiet --default-toolchain=1.73.0 --profile=minimal
   - source "$HOME/.cargo/env"
 
 .install-ruby: &install-ruby
@@ -94,7 +94,7 @@ i386/debian:bullseye:
   before_script:
     - apt-get update
     - apt-get install -y curl ruby ruby-dev build-essential llvm-dev libclang-dev clang git
-    - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --quiet --default-toolchain=1.65.0 --profile=minimal --default-host=i686-unknown-linux-gnu
+    - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --quiet --default-toolchain=1.73.0 --profile=minimal --default-host=i686-unknown-linux-gnu
     - source "$HOME/.cargo/env"
     - *install-ruby-and-compile
     - curl -LsSf https://get.nexte.st/0.9/linux | tar zxf - -C ${CARGO_HOME:-~/.cargo}/bin
