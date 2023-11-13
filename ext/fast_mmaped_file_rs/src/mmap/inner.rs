@@ -193,9 +193,19 @@ impl InnerMmap {
         self.map.len()
     }
 
+    /// `stat` the mmapped file and return its length.
+    pub fn check_file_len(&self) -> Result<usize> {
+        get_file_len(&self.path, &self.file)
+    }
+
     /// The length of the file at the time it was mmapped.
     pub fn file_len(&self) -> usize {
         self.file_len
+    }
+
+    /// The path of the mmapped file.
+    pub fn path(&self) -> String {
+        self.path.to_string_lossy().to_string()
     }
 
     /// Update the length of the mmap considered to be written.
