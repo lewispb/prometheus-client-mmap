@@ -186,7 +186,7 @@ impl InnerMmap {
         self.len
     }
 
-    /// The total length in bytes of the mmapped file.
+    /// The total length in bytes of the mmapped region of the file.
     ///
     /// Equivalent to `i_mm->t->len` in the C implementation.
     #[inline]
