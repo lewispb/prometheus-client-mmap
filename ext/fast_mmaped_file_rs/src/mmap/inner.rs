@@ -5,7 +5,7 @@ use std::fs::File;
 use std::mem::size_of;
 use std::ops::Range;
 use std::os::unix::prelude::{AsRawFd, RawFd};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::error::{MmapError, RubyError};
 use crate::raw_entry::RawEntry;
@@ -41,14 +41,7 @@ impl InnerMmap {
     /// Use when mmapping a file for the first time. When re-mapping a file
     /// after expanding it the `reestablish` function should be used.
     pub fn new(path: PathBuf, file: File) -> Result<Self> {
-        let stat = file.metadata().map_err(|e| {
-            MmapError::legacy(
-                format!("Can't stat {}: {e}", path.display()),
-                RubyError::Arg,
-            )
-        })?;
-
-        let file_size = util::cast_chk::<_, usize>(stat.len(), "file length")?;
+        let file_size = get_file_len(&path, &file)?;
 
         // We need to ensure the underlying file descriptor is at least a page size.
         // Otherwise, we could get a SIGBUS error if mmap() attempts to read or write
@@ -310,6 +303,17 @@ impl InnerMmap {
 
         Ok(page_size)
     }
+}
+
+fn get_file_len(path: &Path, file: &File) -> Result<usize> {
+    let stat = file.metadata().map_err(|e| {
+        MmapError::legacy(
+            format!("Can't stat {}: {e}", path.display()),
+            RubyError::Arg,
+        )
+    })?;
+
+    util::cast_chk::<_, usize>(stat.len(), "file length")
 }
 
 #[cfg(test)]
