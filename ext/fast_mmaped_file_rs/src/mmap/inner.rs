@@ -34,6 +34,8 @@ pub(super) struct InnerMmap {
     ///
     /// Equivalent to `i_mm->t->real` in the C implementation.
     len: usize,
+    /// The length of the file being mmapped at the time of mapping.
+    file_len: usize,
 }
 
 impl InnerMmap {
@@ -41,12 +43,12 @@ impl InnerMmap {
     /// Use when mmapping a file for the first time. When re-mapping a file
     /// after expanding it the `reestablish` function should be used.
     pub fn new(path: PathBuf, file: File) -> Result<Self> {
-        let file_size = get_file_len(&path, &file)?;
+        let initial_file_len = get_file_len(&path, &file)?;
 
         // We need to ensure the underlying file descriptor is at least a page size.
         // Otherwise, we could get a SIGBUS error if mmap() attempts to read or write
         // past the file.
-        let reserve_size = Self::next_page_boundary(file_size)?;
+        let reserve_size = Self::next_page_boundary(initial_file_len)?;
 
         // Cast: no-op.
         Self::reserve_mmap_file_bytes(file.as_raw_fd(), reserve_size as off_t).map_err(|e| {
@@ -60,21 +62,23 @@ impl InnerMmap {
         })?;
 
         // Ensure we always have space for the header.
-        let map_len = file_size.max(HEADER_SIZE);
+        let map_len = initial_file_len.max(HEADER_SIZE);
 
         // SAFETY: There is the possibility of UB if the file is modified outside of
         // this program.
         let map = unsafe { MmapOptions::new().len(map_len).map_mut(&file) }.map_err(|e| {
             MmapError::legacy(format!("mmap failed ({}): {e}", errno()), RubyError::Arg)
         })?;
+        let file_len = util::cast_chk::<_, usize>(reserve_size, "file length")?;
 
-        let len = file_size;
+        let len = initial_file_len;
 
         Ok(Self {
             file,
             path,
             map,
             len,
+            file_len,
         })
     }
 
@@ -90,12 +94,14 @@ impl InnerMmap {
         // to the old length at this point if closing the file. Matching C implementation
         // for now.
         let len = map_len;
+        let file_len = get_file_len(&path, &file)?;
 
         Ok(Self {
             file,
             path,
             map,
             len,
+            file_len,
         })
     }
 
@@ -185,6 +191,11 @@ impl InnerMmap {
     #[inline]
     pub fn capacity(&self) -> usize {
         self.map.len()
+    }
+
+    /// The length of the file at the time it was mmapped.
+    pub fn file_len(&self) -> usize {
+        self.file_len
     }
 
     /// Update the length of the mmap considered to be written.
