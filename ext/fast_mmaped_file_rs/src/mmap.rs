@@ -446,12 +446,20 @@ impl MmapedFile {
         // CAST: no-op on 32-bit, widening on 64-bit.
         let used = self.inner(|inner| inner.load_used())? as usize;
         let entry_len = RawEntry::calc_total_len(key_len)?;
+        let required_len = used.add_chk(entry_len)?;
+        let mut target_cap = self.capacity();
 
+        let mut needs_resize = false;
         // We need the mmapped region to contain at least one byte beyond the
-        // written data to create a NUL- terminated C string. Validate that
-        // new length does not exactly match or exceed the length of the mmap.
-        while self.capacity() <= used.add_chk(entry_len)? {
-            self.expand_to_fit(rb_self, self.capacity().mul_chk(2)?)?;
+        // written data to create a NUL-terminated C string. Validate that
+        // new length does not exactly match the length of the mmap.
+        if target_cap <= required_len {
+            needs_resize = true;
+            target_cap = required_len + 1;
+        }
+
+        if needs_resize {
+            return self.expand_to_fit(rb_self, target_cap);
         }
 
         Ok(())
