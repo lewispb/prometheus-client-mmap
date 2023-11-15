@@ -1,3 +1,9 @@
+## v1.0.0
+
+- Make Rust the default extension and remove C extension !121
+- Update to Rust 1.73.0 !135
+- mmap: Detect unexpected file size changes !137
+
 ## v0.28.1
 
 - Avoid file truncation in munmap !130
