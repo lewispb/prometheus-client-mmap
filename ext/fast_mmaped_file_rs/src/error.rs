@@ -100,6 +100,13 @@ pub enum MmapError {
     /// No mmap open.
     #[error("unmapped file")]
     UnmappedFile,
+    /// File length changed by another process.
+    #[error("size of {path} {len} does not match previous size {expected_len}. Another process may have modified it.")]
+    UnexpectedFileLength {
+        path: String,
+        len: usize,
+        expected_len: usize,
+    },
     /// A custom error message with `strerror(3)` appended.
     #[error("{0}")]
     WithErrno(String),
@@ -162,6 +169,7 @@ impl MmapError {
             MmapError::Other(_) => RubyError::Arg,
             MmapError::PromParsing(_) => RubyError::PromParsing,
             MmapError::UnmappedFile => RubyError::Io,
+            MmapError::UnexpectedFileLength { .. } => RubyError::Runtime,
             MmapError::WithErrno(_) => RubyError::Io,
         }
     }
