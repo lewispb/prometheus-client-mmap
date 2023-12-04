@@ -1,3 +1,7 @@
+## v1.0.1
+
+- file_info: Don't error out if file is expanded !139
+
 ## v1.0.0
 
 - Make Rust the default extension and remove C extension !121
