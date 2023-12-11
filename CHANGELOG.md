@@ -1,3 +1,7 @@
+## v1.0.2
+
+- mmap: Use 'with_errno' helper to construct error !141
+
 ## v1.0.1
 
 - file_info: Don't error out if file is expanded !139
