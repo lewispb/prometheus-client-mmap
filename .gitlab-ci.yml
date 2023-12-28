@@ -11,7 +11,12 @@ stages:
 
 .install-ruby: &install-ruby
   - ruby -v
-  - gem install bundler --no-document
+  - >
+    if [ "$RUBY_VERSION" == "2.7" ]; then
+      gem install bundler --version 2.4.22 --no-document
+    else
+      gem install bundler --no-document
+    fi
   - bundle --version
   - bundle config --local path vendor
   - bundle install -j $(nproc)
