@@ -119,7 +119,7 @@ archlinux:ruby:3.0:
     - *test-ruby
 
 fuzzbert:
-  image: ruby:2.7
+  image: ruby:3.2
   variables:
     prometheus_multiproc_dir: tmp/
   script:
