@@ -1,3 +1,7 @@
+## v1.0.3
+
+- Don't publish Ruby gem with world-writeable files !146
+
 ## v1.0.2
 
 - mmap: Use 'with_errno' helper to construct error !141
