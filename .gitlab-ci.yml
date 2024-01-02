@@ -1,3 +1,6 @@
+variables:
+  FF_DISABLE_UMASK_FOR_DOCKER_EXECUTOR: "true"
+
 stages:
   - test
   - build_gems
