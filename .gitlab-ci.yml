@@ -51,6 +51,8 @@ before_script:
     RUBY_VERSION: "2.7"
     SKIP_C_EXTENSION_TESTING: "1"
   script:
+    - ls -al lib/prometheus/client
+    - '[ $(stat -c %a "lib/prometheus/client.rb") -eq 644 ] || exit 1'
     - bundle exec rake spec
     - cd ext/fast_mmaped_file_rs && cargo nextest run
   artifacts:
