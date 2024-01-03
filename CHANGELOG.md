@@ -1,3 +1,7 @@
+## v1.1.0
+
+- Add support for Ruby 3.3 in precompiled gems !144
+
 ## v1.0.3
 
 - Don't publish Ruby gem with world-writeable files !146
