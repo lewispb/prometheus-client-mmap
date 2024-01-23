@@ -155,7 +155,7 @@ rspec Address-Sanitizer:
   before_script:
     - apt-get update
     - apt-get install -y git build-essential curl llvm-dev libclang-dev clang
-    - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --quiet --default-toolchain=nightly-2022-11-03 --profile=minimal
+    - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --quiet --default-toolchain=nightly-2023-10-05 --profile=minimal
     - source "$HOME/.cargo/env"
     - rustup component add rust-src
     - *install-ruby
@@ -173,7 +173,7 @@ parsing Address-Sanitizer:
   before_script:
     - apt-get update
     - apt-get install -y git build-essential curl llvm-dev libclang-dev clang
-    - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --quiet --default-toolchain=nightly-2022-11-03 --profile=minimal
+    - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --quiet --default-toolchain=nightly-2023-10-05 --profile=minimal
     - source "$HOME/.cargo/env"
     - rustup component add rust-src
     - *install-ruby-and-compile
