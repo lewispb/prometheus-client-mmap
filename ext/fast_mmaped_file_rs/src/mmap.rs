@@ -441,49 +441,17 @@ impl MmapedFile {
     }
 
     /// Check that the mmap is large enough to contain the value to be added,
-    /// and expand it to fit if necessary. Will return an error if the file
-    /// has been resized by another process.
+    /// and expand it to fit if necessary.
     fn check_expand(&self, rb_self: Obj<Self>, key_len: usize) -> magnus::error::Result<()> {
         // CAST: no-op on 32-bit, widening on 64-bit.
         let used = self.inner(|inner| inner.load_used())? as usize;
         let entry_len = RawEntry::calc_total_len(key_len)?;
-        let required_len = used.add_chk(entry_len)?;
-        let mut target_cap = self.capacity();
 
-        let mut needs_resize = false;
         // We need the mmapped region to contain at least one byte beyond the
-        // written data to create a NUL-terminated C string. Validate that
-        // new length does not exactly match the length of the mmap.
-        if target_cap <= required_len {
-            needs_resize = true;
-            target_cap = required_len + 1;
-        }
-
-        let (current_file_len, original_file_len) =
-            self.inner(|inner| Ok((inner.check_file_len()?, inner.file_len())))?;
-
-        let file_modified = current_file_len != original_file_len;
-        if file_modified {
-            // Ensure our new capacity is at least as large as the actual file.
-            // Erroring out without first resizing the mmap would leave us stuck
-            // in a bad state.
-            target_cap = current_file_len
-        }
-
-        if needs_resize {
-            self.expand_to_fit(rb_self, target_cap)?;
-        }
-
-        if file_modified {
-            // Return an error so the caller is alerted that there were concurrent writes to the
-            // file.
-            let path = self.inner(|inner| Ok(inner.path()))?;
-            return Err(MmapError::UnexpectedFileLength {
-                path,
-                len: current_file_len,
-                expected_len: original_file_len,
-            }
-            .into());
+        // written data to create a NUL- terminated C string. Validate that
+        // new length does not exactly match or exceed the length of the mmap.
+        while self.capacity() <= used.add_chk(entry_len)? {
+            self.expand_to_fit(rb_self, self.capacity().mul_chk(2)?)?;
         }
 
         Ok(())
@@ -684,7 +652,6 @@ mod test {
     use super::*;
     use crate::raw_entry::RawEntry;
     use crate::testhelper::TestFile;
-    use std::os::unix::prelude::AsRawFd;
 
     /// Create a wrapped MmapedFile object.
     fn create_obj() -> Obj<MmapedFile> {
@@ -913,38 +880,5 @@ mod test {
 
         // Validate that we have expanded the mmap, ensuring a trailing NUL.
         assert!(rs_self.capacity() > current_cap);
-    }
-
-    #[test]
-    fn test_detect_external_resize() {
-        let _cleanup = unsafe { magnus::embed::init() };
-        let ruby = magnus::Ruby::get().unwrap();
-        crate::init(&ruby).unwrap();
-
-        let TestFile {
-            file,
-            path,
-            dir: _dir,
-        } = TestFile::new(&[0u8; 8]);
-
-        let path_str = path.display().to_string();
-        let rpath = RString::new(&path_str);
-
-        // Object created successfully
-        let result: std::result::Result<Obj<MmapedFile>, Error> =
-            eval!("FastMmapedFileRs.new(path)", path = rpath);
-        assert!(result.is_ok());
-        let obj = result.unwrap();
-
-        let rs_self = &*obj;
-
-        let file_len = 1 << 32;
-        nix::unistd::ftruncate(file.as_raw_fd(), file_len).unwrap();
-
-        // We error when the file is externally modified.
-        assert!(rs_self.check_expand(obj, 512).is_err());
-
-        // We updated the object to use the new size.
-        assert_eq!(rs_self.capacity(), file_len as usize);
     }
 }
