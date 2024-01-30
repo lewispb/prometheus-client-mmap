@@ -1,3 +1,8 @@
+## v1.1.1
+
+- Cargo: Update dependencies for shlex security fix !149
+- Revert merge request causing high committed RAM !151
+
 ## v1.1.0
 
 - Add support for Ruby 3.3 in precompiled gems !144
