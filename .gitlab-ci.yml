@@ -1,12 +1,18 @@
 variables:
   FF_DISABLE_UMASK_FOR_DOCKER_EXECUTOR: "true"
 
+include:
+  - template: 'Workflows/MergeRequest-Pipelines.gitlab-ci.yml'
+  - component: gitlab.com/gitlab-org/components/gem-release/gem-release@~latest
+    inputs:
+      build_native_gems: "true"
+      smoke_test_before_script: "gem install pkg/*-x86_64-linux.gem"
+      smoke_test_script: "ruby -r 'prometheus/client' -e \"exit 0\""
+
 stages:
   - test
-  - build_gems
   - smoke_test
   - deploy
-  - release
 
 .install-rust: &install-rust
   - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --quiet --default-toolchain=1.73.0 --profile=minimal
@@ -202,51 +208,3 @@ pages:
     expire_in: 30 days
   only:
     - master
-
-gems:
-  image: docker:20.10.16
-  services:
-    - docker:20.10.16-dind
-  stage: build_gems
-  needs: []
-  variables:
-    DOCKER_HOST: tcp://docker:2375
-    DOCKER_TLS_CERTDIR: ""
-  before_script:
-    - apk add ruby ruby-dev git make gcc g++
-    - *install-ruby
-  script:
-    - bundle exec rake gem:${TARGET_PLATFORM}
-  parallel:
-    matrix:
-      - TARGET_PLATFORM: ["aarch64-linux", "arm64-darwin", "x86_64-darwin", "x86_64-linux"]
-  artifacts:
-    paths:
-      - pkg/*.gem
-  only:
-    - tags
-
-gem_smoke_test:
-  stage: build_gems
-  image: ruby:3.1
-  needs: ["gems: [x86_64-linux]"]
-  before_script:
-    - ruby -v
-  script:
-    - gem install pkg/prometheus-client-mmap-*-x86_64-linux.gem
-    - ruby -r 'prometheus/client' -e "exit 0"
-  cache: []
-  only:
-    - tags
-
-release:
-  stage: release
-  image: ruby:3.1
-  before_script:
-    - gem -v
-  script:
-    - ls -al pkg/*.gem
-    - tools/deploy-rubygem.sh
-  cache: []
-  only:
-    - tags
