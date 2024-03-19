@@ -1,8 +1,8 @@
-coverage/
 Gemfile.lock
-pkg/
-prometheus-client-mmap*.gem
-tmp/
+coverage/
 lib/*.bundle
 lib/*.so
-ext/fast_mmaped_file_rs/target
+pkg/
+prometheus-client-mmap*.gem
+target/
+tmp/
