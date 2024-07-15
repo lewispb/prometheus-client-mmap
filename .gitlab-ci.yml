@@ -98,12 +98,12 @@ builder:centos_8:
     - *test-ruby
   image: registry.gitlab.com/gitlab-org/gitlab-omnibus-builder/centos_8:${BUILDER_IMAGE_REVISION}
 
-i386/debian:bullseye:
+i386/debian:bookworm:
   <<: *test-job
-  image: i386/debian:bullseye
+  image: i386/debian:bookworm
   before_script:
     - apt-get update
-    - apt-get install -y curl ruby ruby-dev build-essential llvm-dev libclang-dev clang git
+    - apt-get install -y curl ruby ruby-dev ruby-bundler build-essential llvm-dev libclang-dev clang git
     - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --quiet --default-toolchain=1.73.0 --profile=minimal --default-host=i686-unknown-linux-gnu
     - source "$HOME/.cargo/env"
     - *install-ruby-and-compile
@@ -131,7 +131,7 @@ fuzzbert:
     - bundle exec fuzzbert fuzz/**/fuzz_*.rb --handler PrintAndExitHandler --limit 10000
 
 rustfmt check:
-  image: debian:bullseye-slim
+  image: debian:bookworm-slim
   before_script:
     - apt-get update
     - apt-get install -y curl
@@ -141,7 +141,7 @@ rustfmt check:
     - cargo fmt --manifest-path ext/fast_mmaped_file_rs/Cargo.toml -- --check
 
 clippy check:
-  image: debian:bullseye-slim
+  image: debian:bookworm-slim
   before_script:
     - apt-get update
     - apt-get install -y curl ruby ruby-dev build-essential llvm-dev libclang-dev clang git
