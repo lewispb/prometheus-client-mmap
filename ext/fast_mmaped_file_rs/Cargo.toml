@@ -28,7 +28,7 @@ sha2 = "0.10"
 tempfile = "3.14"
 
 [build-dependencies]
-rb-sys-env = "0.1"
+rb-sys-env = "0.2"
 
 [lib]
 # Integration tests won't work if crate is only `cdylib`.
