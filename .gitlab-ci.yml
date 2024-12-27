@@ -90,13 +90,13 @@ builder:centos_7:
     - *test-ruby
   image: registry.gitlab.com/gitlab-org/gitlab-omnibus-builder/centos_7:${BUILDER_IMAGE_REVISION}
 
-builder:centos_8:
+builder:almalinux_8:
   <<: *test-job
   before_script:
     - *install-ruby-and-compile
   script:
     - *test-ruby
-  image: registry.gitlab.com/gitlab-org/gitlab-omnibus-builder/centos_8:${BUILDER_IMAGE_REVISION}
+  image: registry.gitlab.com/gitlab-org/gitlab-omnibus-builder/almalinux_8:${BUILDER_IMAGE_REVISION}
 
 i386/debian:bookworm:
   <<: *test-job
