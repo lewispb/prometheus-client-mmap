@@ -17,7 +17,7 @@ Gem::Specification.new do |s|
   s.extensions        = Dir.glob('{ext/**/extconf.rb}')
 
   # This C extension uses ObjectSpace::WeakRef with Integer keys (https://bugs.ruby-lang.org/issues/16035)
-  s.required_ruby_version = '>= 3.0'
+  s.required_ruby_version = '>= 3.1'
 
   s.add_dependency "rb_sys", "~> 0.9.86"
   s.add_dependency "base64"
@@ -26,6 +26,6 @@ Gem::Specification.new do |s|
   s.add_development_dependency 'gem_publisher', '~> 1'
   s.add_development_dependency 'pry', '~> 0.12.2'
   s.add_development_dependency "rake-compiler", "~> 1.2.1"
-  s.add_development_dependency "rake-compiler-dock", "~> 1.4.0"
+  s.add_development_dependency "rake-compiler-dock", "~> 1.7.0"
   s.add_development_dependency 'ruby-prof', '~> 1.7'
 end
