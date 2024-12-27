@@ -47,7 +47,7 @@ before_script:
   stage: test
   variables:
     prometheus_multiproc_dir: tmp/
-    BUILDER_IMAGE_REVISION: "4.9.1"
+    BUILDER_IMAGE_REVISION: "5.22.0"
     RUBY_VERSION: "3.2"
     SKIP_C_EXTENSION_TESTING: "1"
   script:
