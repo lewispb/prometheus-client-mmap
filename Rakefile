@@ -6,7 +6,7 @@ require 'rake/extensiontask'
 require 'gem_publisher'
 require 'rb_sys'
 
-cross_rubies = %w[3.4.0 3.3.0 3.2.0 3.1.0]
+cross_rubies = %w[3.4.0 3.3.5 3.2.0 3.1.0]
 cross_platforms = %w[
   aarch64-linux
   aarch64-linux-musl
