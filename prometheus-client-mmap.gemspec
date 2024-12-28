@@ -26,7 +26,8 @@ Gem::Specification.new do |s|
   s.add_development_dependency 'fuzzbert', '~> 1.0', '>= 1.0.4'
   s.add_development_dependency 'gem_publisher', '~> 1'
   s.add_development_dependency 'pry', '~> 0.12.2'
-  s.add_development_dependency "rake-compiler", "~> 1.2.1"
+  s.add_development_dependency "rake-compiler", "~> 1.2.7"
   s.add_development_dependency "rake-compiler-dock", "~> 1.7.0"
+  s.add_development_dependency "rspec", "~> 3.2"
   s.add_development_dependency 'ruby-prof', '~> 1.7'
 end
