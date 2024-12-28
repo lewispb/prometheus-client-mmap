@@ -72,7 +72,7 @@ namespace "gem" do
       RakeCompilerDock.sh <<~SH, platform: plat
         bundle && \
         RUBY_CC_VERSION="#{cross_rubies.join(":")}" \
-        rake native:#{plat} pkg/#{gemspec.full_name}-#{plat}.gem
+        bundle exec rake native:#{plat} pkg/#{gemspec.full_name}-#{plat}.gem
       SH
     end
   end
