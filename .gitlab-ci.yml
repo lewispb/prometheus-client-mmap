@@ -73,7 +73,7 @@ ruby:
 
 ruby-head:
   <<: *test-job
-  image: rubocophq/ruby-snapshot:latest
+  image: rubylang/ruby:master-debug-dev
   before_script:
     - apt-get update
     - apt-get install -y llvm-dev libclang-dev clang
