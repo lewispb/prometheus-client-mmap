@@ -1,3 +1,11 @@
+## v1.2.1
+
+- No code changes. Retagging due to version update mistake.
+
+## v1.2.0
+
+- Update to Ruby 3.4 and produce musl builds !174
+
 ## v1.1.1
 
 - Cargo: Update dependencies for shlex security fix !149
