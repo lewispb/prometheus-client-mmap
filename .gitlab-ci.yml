@@ -6,7 +6,7 @@ include:
   - component: gitlab.com/gitlab-org/components/gem-release/gem-release@1dbde0475a4c2a51d2fb7e7b0ee0eab875a43802
     inputs:
       build_native_gems: "true"
-      smoke_test_before_script: "gem install pkg/*-x86_64-linux.gem"
+      smoke_test_before_script: "gem install pkg/*-x86_64-linux-gnu.gem"
       smoke_test_script: "ruby -r 'prometheus/client' -e \"exit 0\""
       target_platforms:
         - aarch64-linux-gnu
