@@ -3,7 +3,7 @@ variables:
 
 include:
   - template: 'Workflows/MergeRequest-Pipelines.gitlab-ci.yml'
-  - component: gitlab.com/gitlab-org/components/gem-release/gem-release@3475e986c15542ce193a96f29d30641adfff04b8
+  - component: gitlab.com/gitlab-org/components/gem-release/gem-release@1dbde0475a4c2a51d2fb7e7b0ee0eab875a43802
     inputs:
       build_native_gems: "true"
       smoke_test_before_script: "gem install pkg/*-x86_64-linux.gem"
