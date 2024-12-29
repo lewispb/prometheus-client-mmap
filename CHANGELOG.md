@@ -1,3 +1,7 @@
+## v1.2.3
+
+- Fix GNU gems not building !178
+
 ## v1.2.2
 
 - Ship a -linux-gnu gem instead of -linux gem !177
