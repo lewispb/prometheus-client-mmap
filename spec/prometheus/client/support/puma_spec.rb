@@ -31,10 +31,10 @@ describe Prometheus::Client::Support::Puma do
 
       context 'when the process name does not include a worker id' do
         let(:worker_number) { 10 }
+        let!(:worker) { FakePumaWorker.new(worker_number) }
 
         before do
           stub_const('Puma::Cluster::Worker', FakePumaWorker)
-          FakePumaWorker.new(worker_number)
         end
 
         it { is_expected.to eq("puma_#{worker_number}") }

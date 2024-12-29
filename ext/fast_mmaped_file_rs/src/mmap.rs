@@ -25,10 +25,17 @@ use inner::InnerMmap;
 
 mod inner;
 
-/// The Ruby `STR_NOEMBED` flag, aka `FL_USER1`.
-const STR_NOEMBED: c_ulong = 1 << (13);
+#[cfg(ruby_gte_3_4)]
+/// The Ruby `STR_SHARED` flag, aka `FL_USER0`.
+/// This was changed from `FL_USER2` in https://github.com/ruby/ruby/commit/6deeec5d459ecff5ec4628523b14ac7379fd942e.
+const STR_SHARED: c_ulong = 1 << (12);
+
+#[cfg(ruby_lte_3_3)]
 /// The Ruby `STR_SHARED` flag, aka `FL_USER2`.
 const STR_SHARED: c_ulong = 1 << (14);
+
+/// The Ruby `STR_NOEMBED` flag, aka `FL_USER1`.
+const STR_NOEMBED: c_ulong = 1 << (13);
 
 /// A Rust struct wrapped in a Ruby object, providing access to a memory-mapped
 /// file used to store, update, and read out Prometheus metrics.
