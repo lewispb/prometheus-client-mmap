@@ -1,3 +1,7 @@
+## v1.2.5
+
+- Ignore nil WeakMap values !180
+
 ## v1.2.4
 
 - No code changes. Retagging due to smoke test faliure.
