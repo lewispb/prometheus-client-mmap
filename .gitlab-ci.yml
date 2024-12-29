@@ -9,11 +9,11 @@ include:
       smoke_test_before_script: "gem install pkg/*-x86_64-linux.gem"
       smoke_test_script: "ruby -r 'prometheus/client' -e \"exit 0\""
       target_platforms:
-        - aarch64-linux
+        - aarch64-linux-gnu
         - aarch64-linux-musl
         - arm64-darwin
         - x86_64-darwin
-        - x86_64-linux
+        - x86_64-linux-gnu
         - x86_64-linux-musl
 
 stages:

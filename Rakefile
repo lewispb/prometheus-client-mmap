@@ -8,11 +8,11 @@ require 'rb_sys'
 
 cross_rubies = %w[3.4.0 3.3.5 3.2.0 3.1.0]
 cross_platforms = %w[
-  aarch64-linux
+  aarch64-linux-gnu
   aarch64-linux-musl
   arm64-darwin
   x86_64-darwin
-  x86_64-linux
+  x86_64-linux-gnu
   x86_64-linux-musl
 ]
 

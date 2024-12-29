@@ -1,3 +1,7 @@
+## v1.2.2
+
+- Ship a -linux-gnu gem instead of -linux gem !177
+
 ## v1.2.1
 
 - No code changes. Retagging due to version update mistake.
