@@ -1,3 +1,7 @@
+## v1.2.4
+
+- No code changes. Retagging due to smoke test faliure.
+
 ## v1.2.3
 
 - Fix GNU gems not building !178
