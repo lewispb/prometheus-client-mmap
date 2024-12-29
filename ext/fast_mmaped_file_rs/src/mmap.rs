@@ -399,6 +399,12 @@ impl MmapedFile {
         // Iterate over the values of the `WeakMap`.
         for val in tracker.enumeratorize("each_value", ()) {
             let rb_string = val?;
+
+            // A nil value suggests that the value was garbage collected
+            if rb_string.is_nil() {
+                continue;
+            }
+
             let str = RString::from_value(rb_string)
                 .ok_or_else(|| err!(arg_error(), "weakmap value was not a string"))?;
 
