@@ -67,7 +67,9 @@ namespace "gem" do
     task plat => "prepare" do
       require "rake_compiler_dock"
 
-      ENV["RCD_IMAGE"] = "rbsys/#{plat}:#{RbSys::VERSION}"
+      # rbsys doesn't ship an alias -gnu image yet
+      rcd_plat = plat.gsub(/-gnu$/, '')
+      ENV["RCD_IMAGE"] = "rbsys/#{rcd_plat}:#{RbSys::VERSION}"
 
       RakeCompilerDock.sh <<~SH, platform: plat
         bundle && \
