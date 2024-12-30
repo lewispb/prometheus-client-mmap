@@ -1,3 +1,7 @@
+## v1.2.6
+
+- Use each_pair instead of each_value to iterate through WeakMap !183
+
 ## v1.2.5
 
 - Ignore nil WeakMap values !180
