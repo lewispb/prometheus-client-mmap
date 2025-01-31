@@ -1,3 +1,8 @@
+## v1.2.7
+
+- Make a copy of WeakMap values to update in attempt to solve memory issues in staging !194
+- Update rb-sys and other dependencies !193
+
 ## v1.2.6
 
 - Use each_pair instead of each_value to iterate through WeakMap !183
