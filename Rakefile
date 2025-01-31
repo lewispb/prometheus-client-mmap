@@ -1,12 +1,13 @@
 require 'bundler'
 require 'rake/clean'
+require "rake_compiler_dock"
 require 'rspec/core/rake_task'
 require 'rubocop/rake_task'
 require 'rake/extensiontask'
 require 'gem_publisher'
 require 'rb_sys'
 
-cross_rubies = %w[3.4.0 3.3.5 3.2.0 3.1.0]
+ruby_cc_version = RakeCompilerDock.ruby_cc_version(">= 3.1")
 cross_platforms = %w[
   aarch64-linux-gnu
   aarch64-linux-musl
@@ -65,15 +66,11 @@ namespace "gem" do
   cross_platforms.each do |plat|
     desc "Build the native gem for #{plat}"
     task plat => "prepare" do
-      require "rake_compiler_dock"
-
-      # rbsys doesn't ship an alias -gnu image yet
-      rcd_plat = plat.gsub(/-gnu$/, '')
-      ENV["RCD_IMAGE"] = "rbsys/#{rcd_plat}:#{RbSys::VERSION}"
+      ENV["RCD_IMAGE"] = "rbsys/#{plat}:#{RbSys::VERSION}"
 
       RakeCompilerDock.sh <<~SH, platform: plat
         bundle && \
-        RUBY_CC_VERSION="#{cross_rubies.join(":")}" \
+        RUBY_CC_VERSION="#{ruby_cc_version}" \
         bundle exec rake native:#{plat} pkg/#{gemspec.full_name}-#{plat}.gem
       SH
     end
