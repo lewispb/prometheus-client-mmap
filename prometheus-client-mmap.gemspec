@@ -19,9 +19,10 @@ Gem::Specification.new do |s|
   # This C extension uses ObjectSpace::WeakRef with Integer keys (https://bugs.ruby-lang.org/issues/16035)
   s.required_ruby_version = '>= 3.1'
 
-  s.add_dependency "rb_sys", "~> 0.9.109"
   s.add_dependency "base64"
   s.add_dependency "bigdecimal"
+  s.add_dependency "logger"
+  s.add_dependency "rb_sys", "~> 0.9.109"
 
   s.add_development_dependency 'fuzzbert', '~> 1.0', '>= 1.0.4'
   s.add_development_dependency 'gem_publisher', '~> 1'
