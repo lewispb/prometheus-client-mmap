@@ -396,10 +396,12 @@ impl MmapedFile {
 
         let new_len = self.inner(|inner| util::cast_chk::<_, c_long>(inner.len(), "mmap len"))?;
 
+        // Convert WeakMap to an Array of values to to avoid garbage collection issues
+        let values: Value = tracker.funcall("values", ())?;
+
         // Iterate over the values of the `WeakMap`.
-        for pair in tracker.enumeratorize("each_pair", ()) {
-            let rpair = magnus::RArray::try_convert(pair?)?;
-            let rb_string: Value = rpair.entry(1)?;
+        for val in values.enumeratorize("each", ()) {
+            let rb_string = val?;
 
             let str = RString::from_value(rb_string)
                 .ok_or_else(|| err!(arg_error(), "weakmap value was not a string"))?;
