@@ -638,7 +638,7 @@ impl MmapedFile {
     /// SAFETY: Calling Ruby code while the returned object is held may result
     /// in it being mutated or dropped.
     unsafe fn rb_string_internal(rb_str: RString) -> NonNull<rb_sys::RString> {
-        mem::transmute::<RString, NonNull<rb_sys::RString>>(rb_str)
+        NonNull::new_unchecked(rb_str.as_raw() as *mut rb_sys::RString)
     }
 
     #[cfg(ruby_lte_3_2)]
