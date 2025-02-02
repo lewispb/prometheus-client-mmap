@@ -1,3 +1,7 @@
+## v1.2.8
+
+- Fix seg faults due to the use of transmute !196
+
 ## v1.2.7
 
 - Make a copy of WeakMap values to update in attempt to solve memory issues in staging !194
