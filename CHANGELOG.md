@@ -1,3 +1,9 @@
+## v1.2.9
+
+- Include top-level Cargo.lock and Cargo.toml in gem !203
+- cargo: Update Rust crate tempfile to 3.17 !201
+- cargo: Update Rust crate smallvec to 1.14 !200
+
 ## v1.2.8
 
 - Fix seg faults due to the use of transmute !196
