@@ -9,7 +9,7 @@ edition = "2021"
 hashbrown = "0.15.2"
 libc = "0.2"
 magnus = { version = "0.7.1", features = ["rb-sys"] }
-memmap2 = "0.9"
+memmap2 = "0.9.5"
 # v0.26 cannot be built on CentOS 7 https://github.com/nix-rust/nix/issues/1972
 nix = { version = "0.25", features = ["mman"] } # mman used for MsFlags
 rb-sys = { version = "0.9.111", features = ["stable-api-compiled-fallback"] }
