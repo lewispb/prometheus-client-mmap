@@ -25,7 +25,7 @@ indoc = "2.0.6"
 magnus = { version = "0.7.1", features = ["rb-sys","embed"] }
 rand = "0.9.1"
 sha2 = "0.10.8"
-tempfile = "3.19"
+tempfile = "3.19.1"
 
 [build-dependencies]
 rb-sys-env = "0.2.2"
