@@ -24,7 +24,7 @@ indoc = "2.0.6"
 # We need the `embed` feature to run tests, but this triggers failures when building as a Gem.
 magnus = { version = "0.7.1", features = ["rb-sys","embed"] }
 rand = "0.9.1"
-sha2 = "0.10.8"
+sha2 = "0.10.9"
 tempfile = "3.19.1"
 
 [build-dependencies]
