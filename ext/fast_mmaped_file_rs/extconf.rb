@@ -4,6 +4,7 @@ require "rb_sys/mkmf"
 if find_executable('rustc')
   create_rust_makefile("fast_mmaped_file_rs") do |r|
     r.auto_install_rust_toolchain = false
+    r.extra_cargo_args = ["--locked"]
 
     if enable_config('fail-on-warning')
       r.extra_rustflags = ["-Dwarnings"]

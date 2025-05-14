@@ -87,6 +87,7 @@ ruby-head:
     - *install-rust
     - *install-ruby-and-compile
     - curl -LsSf https://get.nexte.st/0.9/linux | tar zxf - -C ${CARGO_HOME:-~/.cargo}/bin
+  allow_failure: true
 
 builder:centos_7:
   <<: *test-job
