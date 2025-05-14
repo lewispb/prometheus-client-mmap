@@ -1,3 +1,8 @@
+## v1.2.10
+
+- cargo: Update Rust dependencies !226
+- Ensure all Rust dependencies are pinned to Cargo.lock and allow ruby-head builds to fail !227
+
 ## v1.2.9
 
 - Include top-level Cargo.lock and Cargo.toml in gem !203
