@@ -1,4 +1,3 @@
-Gemfile.lock
 coverage/
 lib/*.bundle
 lib/*.so

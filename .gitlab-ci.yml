@@ -39,7 +39,10 @@ stages:
   - bundle exec rake spec
 
 cache:
-  key: ${CI_JOB_IMAGE}
+  key:
+    files:
+      - Gemfile.lock
+    prefix: $CI_JOB_IMAGE
   paths:
     - vendor/ruby
 
