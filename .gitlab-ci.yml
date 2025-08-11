@@ -1,5 +1,6 @@
 variables:
   FF_DISABLE_UMASK_FOR_DOCKER_EXECUTOR: "true"
+  RUST_VERSION: "1.73.0"
 
 include:
   - template: 'Workflows/MergeRequest-Pipelines.gitlab-ci.yml'
@@ -22,7 +23,7 @@ stages:
   - deploy
 
 .install-rust: &install-rust
-  - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --quiet --default-toolchain=1.73.0 --profile=minimal
+  - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --quiet --default-toolchain=${RUST_VERSION} --profile=minimal
   - source "$HOME/.cargo/env"
 
 .install-ruby: &install-ruby
@@ -80,6 +81,7 @@ ruby:
   parallel:
     matrix:
       - RUBY_VERSION: ["3.1", "3.2", "3.3", "3.4"]
+      - RUST_VERSION: ["1.73.0", "1.89.0"]
 
 ruby-head:
   <<: *test-job
@@ -115,7 +117,7 @@ i386/debian:bookworm:
   before_script:
     - apt-get update
     - apt-get install -y curl ruby ruby-dev ruby-bundler build-essential llvm-dev libclang-dev clang git
-    - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --quiet --default-toolchain=1.73.0 --profile=minimal --default-host=i686-unknown-linux-gnu
+    - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --quiet --default-toolchain=${RUST_VERSION} --profile=minimal --default-host=i686-unknown-linux-gnu
     - source "$HOME/.cargo/env"
     - *install-ruby-and-compile
     - curl -LsSf https://get.nexte.st/0.9/linux | tar zxf - -C ${CARGO_HOME:-~/.cargo}/bin
