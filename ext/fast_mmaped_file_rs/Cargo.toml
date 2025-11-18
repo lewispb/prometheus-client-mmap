@@ -8,11 +8,11 @@ edition = "2021"
 [dependencies]
 hashbrown = "0.15.3"
 libc = "0.2.172"
-magnus = { version = "0.7.1", features = ["rb-sys"] }
+magnus = { version = "0.8.2", features = ["rb-sys"] }
 memmap2 = "0.9.5"
 # v0.26 cannot be built on CentOS 7 https://github.com/nix-rust/nix/issues/1972
 nix = { version = "0.25", features = ["mman"] } # mman used for MsFlags
-rb-sys = { version = "0.9.115", features = ["stable-api-compiled-fallback"] }
+rb-sys = { version = "0.9.117", features = ["stable-api-compiled-fallback"] }
 serde = { version = "1.0.219", features = ["derive"] }
 serde_json = { version = "1.0.140", features = ["raw_value"] }
 smallvec = { version = "1.15", features = ["serde"] }
@@ -22,7 +22,7 @@ thiserror = "2.0.12"
 bstr = "1.12"
 indoc = "2.0.6"
 # We need the `embed` feature to run tests, but this triggers failures when building as a Gem.
-magnus = { version = "0.7.1", features = ["rb-sys","embed"] }
+magnus = { version = "0.8.2", features = ["rb-sys","embed"] }
 rand = "0.9.1"
 sha2 = "0.10.9"
 tempfile = "3.19.1"
