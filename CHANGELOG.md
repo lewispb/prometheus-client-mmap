@@ -1,3 +1,7 @@
+## v1.3.0
+
+- Prepare compatibility for Ruby 4 !243
+
 ## v1.2.10
 
 - cargo: Update Rust dependencies !226
