@@ -12,29 +12,37 @@ module Prometheus
         include UsesValueType
         attr_accessor :sum, :total, :total_inf
 
-        def initialize(type, name, labels, buckets)
+        def initialize(type, name, labels, buckets, buckets_descending)
           @sum = value_object(type, name, "#{name}_sum", labels)
           @total = value_object(type, name, "#{name}_count", labels)
           @total_inf = value_object(type, name, "#{name}_bucket", labels.merge(le: "+Inf"))
 
-          buckets.each do |bucket|
+          # Buckets are precomputed/frozen at the metric level; values hold
+          # references to avoid per-label duplication.
+          @buckets, @buckets_descending = buckets, buckets_descending
+
+          @buckets.each do |bucket|
             self[bucket] = value_object(type, name, "#{name}_bucket", labels.merge(le: bucket.to_s))
           end
         end
 
         def observe(value)
-          @sum.increment(value)
-          @total.increment()
           @total_inf.increment()
+          @total.increment()
+          @sum.increment(value)
 
-          each_key do |bucket|
-            self[bucket].increment() if value <= bucket
+          # Write buckets from largest to smallest so any reader always sees
+          # monotonic (cumulative) counts; stop once the observation no longer
+          # fits to skip needless increments.
+          @buckets_descending.each do |bucket|
+            break if value > bucket
+            self[bucket].increment()
           end
         end
 
         def get()
           hash = {}
-          each_key do |bucket|
+          @buckets.each do |bucket|
             hash[bucket] = self[bucket].get()
           end
           hash
@@ -52,7 +60,11 @@ module Prometheus
                      buckets = DEFAULT_BUCKETS)
         raise ArgumentError, 'Unsorted buckets, typo?' unless sorted? buckets
 
-        @buckets = buckets
+        # Precompute both orders once per metric. Shared across all label sets
+        # to avoid per-value allocation and per-observe reverse calls.
+        @buckets = buckets.dup.freeze
+        @buckets_descending = @buckets.reverse.freeze
+
         super(name, docstring, base_labels)
       end
 
@@ -69,7 +81,7 @@ module Prometheus
 
       def default(labels)
         # TODO: default function needs to know key of hash info (label names and values)
-        Value.new(type, @name, labels, @buckets)
+        Value.new(type, @name, labels, @buckets, @buckets_descending)
       end
 
       def sorted?(bucket)

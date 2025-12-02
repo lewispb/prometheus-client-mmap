@@ -31,10 +31,109 @@ describe Prometheus::Client::Histogram do
   end
 
   describe '#observe' do
+    def with_value_class(value_class)
+      original_value_class = Prometheus::Client.configuration.value_class
+      Prometheus::Client.configuration.value_class = value_class
+      yield
+    ensure
+      Prometheus::Client.configuration.value_class = original_value_class
+    end
+
+    def with_recording_value_class
+      recording_value_class = Class.new do
+        class << self
+          attr_accessor :increments
+        end
+
+        self.increments = []
+
+        def self.reset!
+          self.increments = []
+        end
+
+        def initialize(_type, _metric_name, _name, labels, *_args)
+          @labels = labels
+          @value = 0
+        end
+
+        def increment(by = 1)
+          @value += by
+          self.class.increments << @labels[:le] if @labels.key?(:le)
+          @value
+        end
+
+        def set(value)
+          @value = value
+        end
+
+        def get
+          @value
+        end
+      end
+
+      with_value_class(recording_value_class) do
+        recording_value_class.reset!
+        yield(recording_value_class)
+      ensure
+        recording_value_class.reset!
+      end
+    end
+
     it 'records the given value' do
       expect do
         histogram.observe({}, 5)
       end.to change { histogram.get }
+    end
+
+    it 'produces cumulative buckets for representative values' do
+      with_value_class(Prometheus::Client::SimpleValue) do
+        cases = [
+          { value: 0.1, expected: { 0.5 => 1, 1 => 1, 2.5 => 1 } },
+          { value: 0.6, expected: { 0.5 => 0, 1 => 1, 2.5 => 1 } },
+          { value: 1.5, expected: { 0.5 => 0, 1 => 0, 2.5 => 1 } },
+          { value: 5.0, expected: { 0.5 => 0, 1 => 0, 2.5 => 0 } },
+        ]
+
+        cases.each do |tc|
+          h = described_class.new(:bar, 'bar description', {}, [0.5, 1, 2.5])
+          h.observe({}, tc[:value])
+          expect(h.get({})).to eq(tc[:expected])
+        end
+      end
+    end
+
+    it 'maintains monotonic buckets around bucket boundaries' do
+      with_value_class(Prometheus::Client::SimpleValue) do
+        h = described_class.new(:bar, 'bar description', {}, [0.5, 1, 2.5])
+        [0.5, 1.0, 2.5].each do |edge|
+          h.observe({}, edge - 0.001)
+          h.observe({}, edge)
+          h.observe({}, edge + 0.001)
+        end
+
+        values = h.get({}).values
+        expect(values).to eq(values.sort), "non-monotonic buckets: #{values.inspect}"
+      end
+    end
+
+    it 'updates buckets from highest to lowest to preserve cumulative shape during concurrent reads' do
+      with_recording_value_class do |recording_value_class|
+        histogram = described_class.new(:bar, 'bar description', {}, [0.5, 1, 2.5])
+
+        histogram.observe({}, 0.4)
+
+        expect(recording_value_class.increments).to eq(['+Inf', '2.5', '1', '0.5'])
+      end
+    end
+
+    it 'stops updating once the value exceeds the next lower bucket' do
+      with_recording_value_class do |recording_value_class|
+        histogram = described_class.new(:bar, 'bar description', {}, [0.5, 1, 2.5])
+
+        histogram.observe({}, 0.6)
+
+        expect(recording_value_class.increments).to eq(['+Inf', '2.5', '1'])
+      end
     end
 
     xit 'raise error for le labels' do
