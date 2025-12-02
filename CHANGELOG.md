@@ -1,3 +1,7 @@
+## v1.4.0
+
+- Fix histogram race condition causing non-cumulative bucket counts !245
+
 ## v1.3.0
 
 - Prepare compatibility for Ruby 4 !243
