@@ -22,12 +22,12 @@ Gem::Specification.new do |s|
   s.add_dependency "base64"
   s.add_dependency "bigdecimal"
   s.add_dependency "logger"
-  s.add_dependency "rb_sys", "~> 0.9.117"
+  s.add_dependency "rb_sys", "~> 0.9.124"
 
   s.add_development_dependency 'fuzzbert', '~> 1.0', '>= 1.0.4'
   s.add_development_dependency 'gem_publisher', '~> 1'
   s.add_development_dependency 'pry', '~> 0.12.2'
-  s.add_development_dependency "rake-compiler", "~> 1.2.7"
+  s.add_development_dependency "rake-compiler", "~> 1.3"
   s.add_development_dependency "rspec", "~> 3.2"
   s.add_development_dependency 'ruby-prof', '~> 1.7'
 end
