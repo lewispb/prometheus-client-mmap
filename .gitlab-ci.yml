@@ -1,6 +1,6 @@
 variables:
   FF_DISABLE_UMASK_FOR_DOCKER_EXECUTOR: "true"
-  RUST_VERSION: "1.73.0"
+  RUST_VERSION: "1.89.0"
 
 include:
   - template: 'Workflows/MergeRequest-Pipelines.gitlab-ci.yml'
