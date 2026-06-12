@@ -125,7 +125,7 @@ i386/debian:bookworm:
   script:
     - *test-ruby
 
-archlinux:ruby:3.0:
+archlinux:ruby:4.0:
   <<: *test-job
   image: archlinux/archlinux:base
   before_script:
