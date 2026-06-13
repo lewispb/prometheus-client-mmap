@@ -1,6 +1,6 @@
 variables:
   FF_DISABLE_UMASK_FOR_DOCKER_EXECUTOR: "true"
-  RUST_VERSION: "1.73.0"
+  RUST_VERSION: "1.89.0"
 
 include:
   - template: 'Workflows/MergeRequest-Pipelines.gitlab-ci.yml'
@@ -58,7 +58,7 @@ before_script:
   stage: test
   variables:
     prometheus_multiproc_dir: tmp/
-    BUILDER_IMAGE_REVISION: "5.22.0"
+    BUILDER_IMAGE_REVISION: "5.60.0"
     RUBY_VERSION: "3.2"
     SKIP_C_EXTENSION_TESTING: "1"
   script:
@@ -94,15 +94,6 @@ ruby-head:
     - curl -LsSf https://get.nexte.st/0.9/linux | tar zxf - -C ${CARGO_HOME:-~/.cargo}/bin
   allow_failure: true
 
-builder:centos_7:
-  <<: *test-job
-  before_script:
-    - source /opt/rh/llvm-toolset-7/enable
-    - *install-ruby-and-compile
-  script:
-    - *test-ruby
-  image: registry.gitlab.com/gitlab-org/gitlab-omnibus-builder/centos_7:${BUILDER_IMAGE_REVISION}
-
 builder:almalinux_8:
   <<: *test-job
   before_script:
@@ -125,7 +116,7 @@ i386/debian:bookworm:
   script:
     - *test-ruby
 
-archlinux:ruby:3.0:
+archlinux:ruby:4.0:
   <<: *test-job
   image: archlinux/archlinux:base
   before_script:

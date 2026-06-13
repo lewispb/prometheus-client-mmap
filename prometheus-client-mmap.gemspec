@@ -22,7 +22,7 @@ Gem::Specification.new do |s|
   s.add_dependency "base64"
   s.add_dependency "bigdecimal"
   s.add_dependency "logger"
-  s.add_dependency "rb_sys", "~> 0.9.124"
+  s.add_dependency "rb_sys", "~> 0.9.128"
 
   s.add_development_dependency 'fuzzbert', '~> 1.0', '>= 1.0.4'
   s.add_development_dependency 'gem_publisher', '~> 1'
