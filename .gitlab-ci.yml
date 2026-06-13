@@ -94,15 +94,6 @@ ruby-head:
     - curl -LsSf https://get.nexte.st/0.9/linux | tar zxf - -C ${CARGO_HOME:-~/.cargo}/bin
   allow_failure: true
 
-builder:centos_7:
-  <<: *test-job
-  before_script:
-    - source /opt/rh/llvm-toolset-7/enable
-    - *install-ruby-and-compile
-  script:
-    - *test-ruby
-  image: registry.gitlab.com/gitlab-org/gitlab-omnibus-builder/centos_7:${BUILDER_IMAGE_REVISION}
-
 builder:almalinux_8:
   <<: *test-job
   before_script:
