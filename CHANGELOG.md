@@ -1,6 +1,8 @@
 ## Unreleased
 
-- Sort histogram buckets by their numeric `le` value when rendering multiprocess metrics, so buckets are exposed in increasing order (e.g. `le="50"` before `le="1000"`, `le="+Inf"` last) instead of lexicographically
+## v1.6.0
+
+- Sort histogram buckets by their numeric `le` value when rendering multiprocess metrics, so buckets are exposed in increasing order (e.g. `le="50"` before `le="1000"`, `le="+Inf"` last) instead of lexicographically !267
 
 ## v1.5.0
 
