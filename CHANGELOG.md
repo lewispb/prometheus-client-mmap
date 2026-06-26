@@ -1,3 +1,7 @@
+## Unreleased
+
+- Sort histogram buckets by their numeric `le` value when rendering multiprocess metrics, so buckets are exposed in increasing order (e.g. `le="50"` before `le="1000"`, `le="+Inf"` last) instead of lexicographically
+
 ## v1.5.0
 
 - Add support for Ruby 4.0 !247

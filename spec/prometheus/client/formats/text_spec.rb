@@ -150,7 +150,6 @@ describe Prometheus::Client::Formats::Text do
           gauge_with_pid{b="1",c="1",pid="pid_provider_id_1"} 1
           # HELP histogram Multiprocess metric
           # TYPE histogram histogram
-          histogram_bucket{a="1",le="+Inf"} 1
           histogram_bucket{a="1",le="0.005"} 0
           histogram_bucket{a="1",le="0.01"} 0
           histogram_bucket{a="1",le="0.025"} 0
@@ -159,9 +158,10 @@ describe Prometheus::Client::Formats::Text do
           histogram_bucket{a="1",le="0.25"} 0
           histogram_bucket{a="1",le="0.5"} 0
           histogram_bucket{a="1",le="1"} 1
-          histogram_bucket{a="1",le="10"} 1
           histogram_bucket{a="1",le="2.5"} 1
           histogram_bucket{a="1",le="5"} 1
+          histogram_bucket{a="1",le="10"} 1
+          histogram_bucket{a="1",le="+Inf"} 1
           histogram_count{a="1"} 1
           histogram_sum{a="1"} 1
           # HELP summary Multiprocess metric
@@ -201,7 +201,6 @@ describe Prometheus::Client::Formats::Text do
           gauge_with_pid{b="1",c="1",pid="-1"} 1
           # HELP histogram Multiprocess metric
           # TYPE histogram histogram
-          histogram_bucket{a="1",le="+Inf"} 1
           histogram_bucket{a="1",le="0.005"} 0
           histogram_bucket{a="1",le="0.01"} 0
           histogram_bucket{a="1",le="0.025"} 0
@@ -210,9 +209,10 @@ describe Prometheus::Client::Formats::Text do
           histogram_bucket{a="1",le="0.25"} 0
           histogram_bucket{a="1",le="0.5"} 0
           histogram_bucket{a="1",le="1"} 1
-          histogram_bucket{a="1",le="10"} 1
           histogram_bucket{a="1",le="2.5"} 1
           histogram_bucket{a="1",le="5"} 1
+          histogram_bucket{a="1",le="10"} 1
+          histogram_bucket{a="1",le="+Inf"} 1
           histogram_count{a="1"} 1
           histogram_sum{a="1"} 1
           # HELP summary Multiprocess metric

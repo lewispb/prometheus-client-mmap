@@ -1,11 +1,12 @@
 use hashbrown::hash_map::RawEntryMut;
 use hashbrown::HashMap;
 use magnus::{exception::*, Error, RArray};
+use std::cmp::Ordering;
 use std::hash::{BuildHasher, Hash, Hasher};
 use std::mem::size_of;
 
 use crate::error::MmapError;
-use crate::file_entry::{BorrowedData, EntryData, EntryMetadata, FileEntry};
+use crate::file_entry::{BorrowedData, EntryData, EntryMetadata, FileEntry, MetricText};
 use crate::file_info::FileInfo;
 use crate::raw_entry::RawEntry;
 use crate::util::read_u32;
@@ -67,29 +68,43 @@ impl EntryMap {
         Ok(())
     }
 
-    /// Consume the `EntryMap` and convert the key/value into`FileEntry`
-    /// objects, sorting them by their JSON strings.
+    /// Consume the `EntryMap` and convert the key/value into `FileEntry`
+    /// objects, ordering them so entries are grouped by metric and, for
+    /// histogram buckets, sorted by the numeric value of their `le` label.
+    ///
+    /// Sorting the raw JSON strings lexicographically places `le="50"` after
+    /// `le="1000"` and `le="+Inf"` first, which breaks the requirement that
+    /// histogram buckets are exposed in increasing `le` order (and trips up
+    /// strict consumers such as the Elasticsearch `histogram` field type). We
+    /// instead build a sort key that compares the `le` label numerically.
     pub fn into_sorted(self) -> Result<Vec<FileEntry>> {
-        let mut sorted = Vec::new();
+        let mut decorated = Vec::new();
 
         // To match the behavior of the C version, pre-allocate the entries
         // and check for allocation failure. Generally idiomatic Rust would
         // `collect` the iterator into a new `Vec` in place, but this panics
         // if it can't allocate and we want to continue execution in that
         // scenario.
-        if sorted.try_reserve_exact(self.0.len()).is_err() {
+        if decorated.try_reserve_exact(self.0.len()).is_err() {
             return Err(MmapError::OutOfMemory(
-                self.0.len() * size_of::<FileEntry>(),
+                self.0.len() * (size_of::<FileEntry>() + size_of::<SortKey>()),
             ));
         }
 
-        sorted.extend(
-            self.0
-                .into_iter()
-                .map(|(data, meta)| FileEntry { data, meta }),
-        );
+        decorated.extend(self.0.into_iter().map(|(data, meta)| {
+            let key = SortKey::from_entry(&data);
+            (key, FileEntry { data, meta })
+        }));
 
-        sorted.sort_unstable_by(|x, y| x.data.cmp(&y.data));
+        decorated.sort_unstable_by(|x, y| x.0.cmp(&y.0));
+
+        let mut sorted = Vec::new();
+        if sorted.try_reserve_exact(decorated.len()).is_err() {
+            return Err(MmapError::OutOfMemory(
+                decorated.len() * size_of::<FileEntry>(),
+            ));
+        }
+        sorted.extend(decorated.into_iter().map(|(_, entry)| entry));
 
         Ok(sorted)
     }
@@ -161,6 +176,90 @@ impl EntryMap {
         }
 
         Ok(())
+    }
+}
+
+/// Comparison key used to order entries for text exposition.
+///
+/// `grouping` holds the metric family, name, and every label *except* `le`, so
+/// all buckets of the same series sort together. `le` then orders a histogram's
+/// buckets numerically (`+Inf` last) rather than lexicographically. `pid`
+/// preserves the previous tie-breaking behavior for `all` multiprocess metrics.
+struct SortKey {
+    grouping: String,
+    le: f64,
+    pid: Option<String>,
+}
+
+impl SortKey {
+    fn from_entry(data: &EntryData) -> Self {
+        let mut grouping = String::new();
+        // Entries without an `le` label (everything but histogram buckets) keep
+        // their relative order via `grouping` alone; the constant `le` is never
+        // the deciding factor for them.
+        let mut le = f64::NEG_INFINITY;
+
+        match serde_json::from_str::<MetricText>(&data.json) {
+            Ok(m) if m.labels.len() == m.values.len() => {
+                grouping.push_str(m.family_name);
+                grouping.push('\u{1}');
+                grouping.push_str(m.metric_name);
+
+                for (label, value) in m.labels.iter().zip(m.values.iter()) {
+                    if *label == "le" {
+                        le = parse_le(value.get());
+                        continue;
+                    }
+                    grouping.push('\u{1}');
+                    grouping.push_str(label);
+                    grouping.push('\u{2}');
+                    grouping.push_str(value.get());
+                }
+            }
+            // Malformed or unexpected JSON: fall back to ordering by the raw
+            // string, matching the previous lexicographic behavior. Such
+            // entries are dropped later in `entries_to_string`.
+            _ => grouping.push_str(&data.json),
+        }
+
+        SortKey {
+            grouping,
+            le,
+            pid: data.pid.clone(),
+        }
+    }
+}
+
+impl PartialEq for SortKey {
+    fn eq(&self, other: &Self) -> bool {
+        self.cmp(other) == Ordering::Equal
+    }
+}
+
+impl Eq for SortKey {}
+
+impl PartialOrd for SortKey {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for SortKey {
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.grouping
+            .cmp(&other.grouping)
+            .then_with(|| self.le.total_cmp(&other.le))
+            .then_with(|| self.pid.cmp(&other.pid))
+    }
+}
+
+/// Parse the value of a histogram `le` label, stored as a JSON string such as
+/// `"10"` or `"+Inf"`.
+fn parse_le(raw_value: &str) -> f64 {
+    match raw_value.trim_matches('"') {
+        "+Inf" | "Inf" | "inf" => f64::INFINITY,
+        "-Inf" => f64::NEG_INFINITY,
+        other => other.parse().unwrap_or(f64::NEG_INFINITY),
     }
 }
 
@@ -276,6 +375,44 @@ mod test {
         assert_eq!(sorted[3].data.json, "zzz");
         assert_eq!(sorted[4].data.json, "zzzaaa");
         assert_eq!(sorted[5].data.json, "zzzzzz");
+    }
+
+    #[test]
+    fn test_into_sorted_histogram_buckets() {
+        let _cleanup = unsafe { magnus::embed::init() };
+        let ruby = magnus::Ruby::get().unwrap();
+        crate::init(&ruby).unwrap();
+
+        // Bucket bounds whose lexicographic order ("+Inf", "10", "100", "1000",
+        // "50") differs from their numeric order.
+        let les = ["1000", "+Inf", "50", "10", "100"];
+
+        let mut map = EntryMap::new();
+        for le in les {
+            let json =
+                format!(r#"["family","family_bucket",["le","store"],["{le}","RedisCacheStore"]]"#);
+            map.0.insert(
+                EntryData { json, pid: None },
+                EntryMetadata {
+                    multiprocess_mode: Symbol::new("all"),
+                    type_: Symbol::new("histogram"),
+                    value: 1.0,
+                },
+            );
+        }
+
+        let sorted = map.into_sorted().unwrap();
+
+        // `le` is the first label/value pair in the JSON above.
+        let order: Vec<String> = sorted
+            .iter()
+            .map(|e| {
+                let m: MetricText = serde_json::from_str(&e.data.json).unwrap();
+                m.values[0].get().trim_matches('"').to_string()
+            })
+            .collect();
+
+        assert_eq!(order, vec!["10", "50", "100", "1000", "+Inf"]);
     }
 
     #[test]
