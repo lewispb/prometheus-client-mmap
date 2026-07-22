@@ -146,8 +146,7 @@ impl MmapedFile {
 
     /// Read the list of files provided from Ruby and return the merged entries
     /// as an array of `[json, pid, type, value]` rows, leaving rendering to
-    /// Ruby. Used for exposition formats not implemented here, e.g. the
-    /// protobuf format required for native histograms.
+    /// Ruby. Used by the Ruby fallback renderer for the protobuf format.
     pub fn to_metrics_data(file_list: RArray) -> magnus::error::Result<RArray> {
         let mut map = EntryMap::new();
         map.aggregate_files(file_list)?;
@@ -165,6 +164,21 @@ impl MmapedFile {
         }
 
         Ok(rows)
+    }
+
+    /// Read the list of files provided from Ruby and render them as the
+    /// Prometheus protobuf exposition format (varint-length-delimited
+    /// MetricFamily messages), the only format native histograms can be
+    /// scraped through. Returns a binary String.
+    pub fn to_protobuf(file_list: RArray, zero_threshold: f64) -> magnus::error::Result<RString> {
+        let mut map = EntryMap::new();
+        map.aggregate_files(file_list)?;
+
+        let sorted = map.into_sorted()?;
+
+        let bytes = crate::protobuf::entries_to_protobuf(sorted, zero_threshold)?;
+
+        Ok(RString::from_slice(&bytes))
     }
 
     /// Document-method: []

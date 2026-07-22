@@ -1,6 +1,7 @@
 require 'spec_helper'
 require 'prometheus/client'
 require 'prometheus/client/formats/protobuf'
+require 'prometheus/client/formats/metrics_pb' # decoder for assertions
 require 'prometheus/client/formats/text'
 require 'prometheus/client/histogram'
 require 'prometheus/client/counter'

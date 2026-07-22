@@ -28,12 +28,20 @@ module Prometheus
 
         class << self
           def marshal_multiprocess(path = Prometheus::Client.configuration.multiprocess_files_dir)
-            require_protobuf
+            zero_threshold = Prometheus::Client.configuration.native_histogram_zero_threshold
 
             file_list = Dir.glob(File.join(path, '*.db')).sort
               .map {|f| Helper::PlainFile.new(f) }
               .map {|f| [f.filepath, f.multiprocess_mode.to_sym, f.type.to_sym, f.pid] }
 
+            # Render in Rust when available: it aggregates and encodes without
+            # parsing each entry's JSON or building protobuf objects on the
+            # Ruby heap, which dominates scrape time for native histograms.
+            if FastMmapedFileRs.respond_to?(:to_protobuf)
+              return FastMmapedFileRs.to_protobuf(file_list, zero_threshold)
+            end
+
+            require_protobuf
             rows = FastMmapedFileRs.to_metrics_data(file_list)
 
             output = String.new(encoding: Encoding::BINARY)
@@ -46,7 +54,7 @@ module Prometheus
           def require_protobuf
             require 'prometheus/client/formats/metrics_pb'
           rescue LoadError => e
-            raise LoadError, "Formats::Protobuf requires the google-protobuf gem: #{e.message}"
+            raise LoadError, "Formats::Protobuf fallback renderer requires the google-protobuf gem: #{e.message}"
           end
 
           def families(rows)
