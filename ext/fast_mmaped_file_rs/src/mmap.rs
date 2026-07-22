@@ -144,6 +144,29 @@ impl MmapedFile {
         FileEntry::entries_to_string(sorted).map_err(|e| e.into())
     }
 
+    /// Read the list of files provided from Ruby and return the merged entries
+    /// as an array of `[json, pid, type, value]` rows, leaving rendering to
+    /// Ruby. Used for exposition formats not implemented here, e.g. the
+    /// protobuf format required for native histograms.
+    pub fn to_metrics_data(file_list: RArray) -> magnus::error::Result<RArray> {
+        let mut map = EntryMap::new();
+        map.aggregate_files(file_list)?;
+
+        let sorted = map.into_sorted()?;
+
+        let rows = RArray::with_capacity(sorted.len());
+        for entry in sorted {
+            rows.push((
+                entry.data.json,
+                entry.data.pid,
+                entry.meta.type_,
+                entry.meta.value,
+            ))?;
+        }
+
+        Ok(rows)
+    }
+
     /// Document-method: []
     /// Document-method: slice
     ///

@@ -60,6 +60,7 @@ fn init(ruby: &Ruby) -> magnus::error::Result<()> {
     klass.const_set("MAP_SHARED", Fixnum::from_i64(MAP_SHARED).unwrap())?;
 
     klass.define_singleton_method("to_metrics", function!(MmapedFile::to_metrics, 1))?;
+    klass.define_singleton_method("to_metrics_data", function!(MmapedFile::to_metrics_data, 1))?;
 
     // Required for subclassing to work
     klass.define_alloc_func::<MmapedFile>();
