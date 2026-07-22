@@ -28,6 +28,7 @@ module Prometheus
 
           def marshal_multiprocess(path = Prometheus::Client.configuration.multiprocess_files_dir)
             file_list = Dir.glob(File.join(path, '*.db')).sort
+              .reject {|f| native_histogram_file?(f) }
               .map {|f| Helper::PlainFile.new(f) }
               .map {|f| [f.filepath, f.multiprocess_mode.to_sym, f.type.to_sym, f.pid] }
 
@@ -36,9 +37,17 @@ module Prometheus
 
           private
 
+          # Native histogram files have no text representation; they are
+          # exposed by Formats::Protobuf instead.
+          def native_histogram_file?(filepath)
+            File.basename(filepath).start_with?('nativehistogram_')
+          end
+
           def load_metrics(path)
             metrics = {}
             Dir.glob(File.join(path, '*.db')).sort.each do |f|
+              next if native_histogram_file?(f)
+
               Helper::PlainFile.new(f).to_metrics(metrics)
             end
 

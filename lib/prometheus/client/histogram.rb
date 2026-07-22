@@ -1,5 +1,6 @@
 require 'prometheus/client/metric'
 require 'prometheus/client/uses_value_type'
+require 'prometheus/client/native_histogram/value'
 
 module Prometheus
   module Client
@@ -80,8 +81,16 @@ module Prometheus
       private
 
       def default(labels)
-        # TODO: default function needs to know key of hash info (label names and values)
-        Value.new(type, @name, labels, @buckets, @buckets_descending)
+        configuration = Prometheus::Client.configuration
+
+        if configuration.enable_native_histograms
+          NativeHistogram::Value.new(@name, labels,
+                                     schema: configuration.native_histogram_schema,
+                                     zero_threshold: configuration.native_histogram_zero_threshold)
+        else
+          # TODO: default function needs to know key of hash info (label names and values)
+          Value.new(type, @name, labels, @buckets, @buckets_descending)
+        end
       end
 
       def sorted?(bucket)

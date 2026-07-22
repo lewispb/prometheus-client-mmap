@@ -253,11 +253,59 @@ Usage: parse [options] files...
     -h, --help                       Show this message
 ```
 
+## Native histograms
+
+Histograms can be stored as [Prometheus native histograms][native-histograms]
+(sparse exponential buckets) instead of classic `le`-bucket histograms:
+
+```ruby
+Prometheus::Client.configure do |config|
+  config.enable_native_histograms = true
+  config.native_histogram_schema = 3          # ~9% bucket width (default)
+  config.native_histogram_zero_threshold = 2.938735877055719e-39
+end
+```
+
+Native histograms require the protobuf exposition format, the only format
+Prometheus ingests them through. Serve it from a `/metrics` endpoint and scrape
+with `scrape_protocols: [PrometheusProto]`:
+
+```ruby
+body = Prometheus::Client::Formats::Protobuf.marshal_multiprocess
+# Content-Type: Prometheus::Client::Formats::Protobuf::CONTENT_TYPE
+```
+
+The response also carries counters and gauges, so one endpoint serves
+everything. Rendering is done in the Rust extension; on platforms without the
+native extension it falls back to a Ruby renderer that needs the
+`google-protobuf` gem. Classic histogram entries and the text format are
+unaffected — native histogram entries are stored in their own
+`nativehistogram_*.db` files and excluded from the text format.
+
+[native-histograms]: https://prometheus.io/docs/specs/native_histograms/
+
 ## Development
 
-After checking out the repo, run `bin/setup` to install dependencies. Then, run `rake spec` to run the tests. You can also run `bin/console` for an interactive prompt that will allow you to experiment.
+This repo pins its Ruby and Rust toolchains in `.tool-versions` (managed by
+[mise] or [asdf]). The native extension is compiled per Ruby version, so build
+and test with the pinned toolchain — a `.so` built against a different Ruby
+will silently misbehave:
+
+```bash
+mise install                          # install pinned ruby + rust
+mise exec -- bundle install
+mise exec -- bundle exec rake compile # build the native extension
+mise exec -- bundle exec rspec        # Ruby specs
+mise exec -- cargo test --manifest-path ext/fast_mmaped_file_rs/Cargo.toml \
+  -- --test-threads=1                 # Rust tests (embedded Ruby VM needs 1 thread)
+```
+
+You can also run `bin/console` for an interactive prompt.
 
 To install this gem onto your local machine, run `bundle exec rake install`.
+
+[mise]: https://mise.jdx.dev
+[asdf]: https://asdf-vm.com
 
 ### Releasing a new version
 
